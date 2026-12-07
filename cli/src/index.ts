@@ -2,6 +2,7 @@
 import { runPreflight } from "./preflight.js";
 import { runAttribute } from "./attribute.js";
 import { runPool } from "./pool.js";
+import { runReport } from "./report.js";
 
 const HELP = `gasless-doctor - preflight + fee attribution for Pharos sponsored (0x53) transactions
 
@@ -9,6 +10,7 @@ Usage:
   doctor preflight --from 0x.. --to 0x.. [--data 0x..] [--value 0] [--gas-limit N] [--sponsor 0x..] [--rpc URL] [--json]
   doctor attribute <txHash...> [--sponsor 0x..] [--rpc URL] [--json]
   doctor pool --sponsor 0x.. [--accounts 0x..,0x..] [--rpc URL]
+  doctor report <txHash...> [--sponsor 0x..] [--accounts 0x..,0x..] [--out report.md] [--rpc URL]
 
 Env:
   RPC_URL   default https://atlantic.dplabs-internal.com
@@ -26,6 +28,9 @@ async function main(): Promise<void> {
       break;
     case "pool":
       await runPool(rest);
+      break;
+    case "report":
+      await runReport(rest);
       break;
     case undefined:
     case "help":

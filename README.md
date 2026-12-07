@@ -25,8 +25,10 @@ cli/src/            gasless-doctor CLI (viem, TypeScript)
   preflight.ts      simulate + gas-limit sanity + sponsor policy quote
   attribute.ts      receipt-based fee attribution and payer reconciliation
   attribution-core.ts  pure fee/verdict logic (unit tested)
+  report.ts         markdown evidence report (policy snapshot, attribution, checklist)
+  policy-reader.ts  shared sponsor config/quota reads
   pool.ts           sponsor quota dashboard
-cli/test/           node:test unit tests for attribution-core
+cli/test/           node:test unit tests for attribution-core and report
 scripts/demo.cjs    deploys and exercises the policy on a local Hardhat node
 ```
 
@@ -80,6 +82,17 @@ and a verdict (`SENDER PAID`, `SPONSOR PAID`, `REVERTED (quota consumed)`, ...).
 npx tsx cli/src/index.ts pool --sponsor 0x... \
   --accounts 0xA,0xB,0xC --rpc http://127.0.0.1:8545
 ```
+
+### report - submission evidence
+
+```bash
+npx tsx cli/src/index.ts report <txHash...> \
+  --sponsor 0x... --accounts 0xA,0xB,0xC --out report.md
+```
+
+Renders a markdown report with the sponsor policy snapshot, quota table, fee-attribution
+table, per-tx details, unresolved hashes, the required evidence checklist and the exact
+command to reproduce it.
 
 ## QuotaGuardPolicy
 

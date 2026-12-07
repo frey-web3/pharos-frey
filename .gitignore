@@ -3,4 +3,5 @@ artifacts/
 cache/
 dist/
 .env
+report.md
 *.log

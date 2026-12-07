@@ -8,7 +8,7 @@ import {
   type RawTx,
 } from "./attribution-core.js";
 
-type Row = {
+export type Row = {
   hash: Hex;
   status: string;
   gasLimit: bigint;
@@ -19,6 +19,11 @@ type Row = {
   senderDelta: bigint;
   sponsorDelta?: bigint;
   verdict: string;
+};
+
+export type CollectResult = {
+  rows: Row[];
+  missing: Hex[];
 };
 
 async function balanceAt(
@@ -33,26 +38,16 @@ async function balanceAt(
   return BigInt(hex);
 }
 
-export async function runAttribute(argv: string[]): Promise<void> {
-  const { values, positionals } = parseArgs({
-    args: argv,
-    allowPositionals: true,
-    options: {
-      rpc: { type: "string" },
-      sponsor: { type: "string" },
-      json: { type: "boolean", default: false },
-    },
-  });
-
-  if (positionals.length === 0) {
-    throw new Error("attribute: provide at least one tx hash");
-  }
-
-  const client = getClient(values.rpc);
-  const sponsor = values.sponsor as Address | undefined;
+/** Resolve txs/receipts and attribute fees. Shared by `attribute` and `report`. */
+export async function collectRows(
+  client: ReturnType<typeof getClient>,
+  hashes: Hex[],
+  sponsor?: Address,
+): Promise<CollectResult> {
   const rows: Row[] = [];
+  const missing: Hex[] = [];
 
-  for (const hash of positionals as Hex[]) {
+  for (const hash of hashes) {
     const tx = (await client.request({
       method: "eth_getTransactionByHash",
       params: [hash],
@@ -63,7 +58,7 @@ export async function runAttribute(argv: string[]): Promise<void> {
     })) as RawReceipt | null;
 
     if (!tx || !rc) {
-      console.log(`${hash}: pending or unknown`);
+      missing.push(hash);
       continue;
     }
 
@@ -95,6 +90,32 @@ export async function runAttribute(argv: string[]): Promise<void> {
         sponsorDelta,
       }),
     });
+  }
+
+  return { rows, missing };
+}
+
+export async function runAttribute(argv: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      rpc: { type: "string" },
+      sponsor: { type: "string" },
+      json: { type: "boolean", default: false },
+    },
+  });
+
+  if (positionals.length === 0) {
+    throw new Error("attribute: provide at least one tx hash");
+  }
+
+  const client = getClient(values.rpc);
+  const sponsor = values.sponsor as Address | undefined;
+  const { rows, missing } = await collectRows(client, positionals as Hex[], sponsor);
+
+  for (const hash of missing) {
+    console.log(`${hash}: pending or unknown`);
   }
 
   if (values.json) {

@@ -9,9 +9,10 @@
     "preflight": "tsx cli/src/index.ts preflight",
     "attribute": "tsx cli/src/index.ts attribute",
     "pool": "tsx cli/src/index.ts pool",
+    "report": "tsx cli/src/index.ts report",
     "compile": "hardhat compile",
     "test:contracts": "hardhat test",
-    "test:cli": "tsx --test cli/test/attribution.test.ts",
+    "test:cli": "tsx --test cli/test/attribution.test.ts cli/test/report.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { type Address } from "viem";
 import { getClient, shortError } from "./client.js";
-import { policyAbi } from "./abi.js";
+import { readPolicyConfig, readQuotas } from "./policy-reader.js";
 
 export async function runPool(argv: string[]): Promise<void> {
   const { values } = parseArgs({
@@ -25,17 +25,15 @@ export async function runPool(argv: string[]): Promise<void> {
     .filter(Boolean) as Address[];
 
   try {
-    const [paused, maxGas, window, calls] = await Promise.all([
-      client.readContract({ address: sponsor, abi: policyAbi, functionName: "paused" }),
-      client.readContract({ address: sponsor, abi: policyAbi, functionName: "maxGasPerCall" }),
-      client.readContract({ address: sponsor, abi: policyAbi, functionName: "rateLimitWindow" }),
-      client.readContract({ address: sponsor, abi: policyAbi, functionName: "rateLimitCalls" }),
+    const [config, quotas] = await Promise.all([
+      readPolicyConfig(client, sponsor),
+      readQuotas(client, sponsor, accounts),
     ]);
 
     console.log(`sponsor ${sponsor}`);
-    console.log(`  paused:            ${paused}`);
-    console.log(`  maxGasPerCall:     ${maxGas}`);
-    console.log(`  rate limit:        ${calls} calls / ${window}s`);
+    console.log(`  paused:            ${config.paused}`);
+    console.log(`  maxGasPerCall:     ${config.maxGasPerCall}`);
+    console.log(`  rate limit:        ${config.rateLimitCalls} calls / ${config.rateLimitWindow}s`);
 
     if (accounts.length === 0) {
       console.log("\n(no --accounts 0x..,0x.. provided; showing policy config only)");
@@ -43,24 +41,9 @@ export async function runPool(argv: string[]): Promise<void> {
     }
 
     console.log("\naccount                                     limit       used        remaining");
-    for (const account of accounts) {
-      const [limit, used] = await Promise.all([
-        client.readContract({
-          address: sponsor,
-          abi: policyAbi,
-          functionName: "quotaLimit",
-          args: [account],
-        }),
-        client.readContract({
-          address: sponsor,
-          abi: policyAbi,
-          functionName: "quotaUsed",
-          args: [account],
-        }),
-      ]);
-      const remaining = limit > used ? limit - used : 0n;
+    for (const q of quotas) {
       console.log(
-        `${account}  ${limit.toString().padEnd(10)}  ${used.toString().padEnd(10)}  ${remaining}`,
+        `${q.account}  ${q.limit.toString().padEnd(10)}  ${q.used.toString().padEnd(10)}  ${q.remaining}`,
       );
     }
   } catch (e) {
