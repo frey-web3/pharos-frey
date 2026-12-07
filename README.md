@@ -27,6 +27,7 @@ cli/src/            gasless-doctor CLI (viem, TypeScript)
   attribution-core.ts  pure fee/verdict logic (unit tested)
   report.ts         markdown evidence report (policy snapshot, attribution, checklist)
   policy-reader.ts  shared sponsor config/quota reads
+  voucher.ts        EIP-712 voucher signer -> payerData payload
   pool.ts           sponsor quota dashboard
 cli/test/           node:test unit tests for attribution-core and report
 scripts/demo.cjs    deploys and exercises the policy on a local Hardhat node
@@ -94,6 +95,19 @@ Renders a markdown report with the sponsor policy snapshot, quota table, fee-att
 table, per-tx details, unresolved hashes, the required evidence checklist and the exact
 command to reproduce it.
 
+### voucher - sign an EIP-712 authorization
+
+```bash
+npx tsx cli/src/index.ts voucher \
+  --sponsor 0x... --target 0x... --selector 0x55241077 \
+  --max-gas 150000 --valid-until 9999999999 --nonce 1 \
+  --payer 0xA --private-key 0x...
+```
+
+Prints the `payerData` payload (abi.encode(voucher) ++ 65-byte signature) to attach to a
+sponsored transaction; feed it to `preflight --payer-data 0x...` or the policy's `quote()`.
+The private key can come from `VOUCHER_PRIVATE_KEY` instead of the flag.
+
 ## QuotaGuardPolicy
 
 `willPay(PaymentContext)` approves only when all guards pass:
@@ -103,14 +117,18 @@ command to reproduce it.
 - `gasLimit <= maxGasPerCall`
 - payer quota remaining
 - rate limit (calls per window)
+- if `requireVoucher` is on: a valid EIP-712 `SponsorshipVoucher` in `payerData`
+  (matches payer/target/selector, respects `maxGasLimit` and `validUntil`, single-use nonce,
+  signed by `voucherSigner`)
 
 Rejections emit `CallRejected` and never consume quota. Inside the challenge this maps to
 boundary test A (identity/call isolation) and test B (fee attribution) with Account B as control.
 
 ## Status
 
-- [x] CLI preflight / attribute / pool
-- [x] Reference policy contract + tests
+- [x] CLI preflight / attribute / pool / report / voucher
+- [x] Reference policy contract + tests (18)
+- [x] EIP-712 voucher authorization in the policy
 - [ ] Replace placeholder `PaymentContext` with the official 8-field interface from the
       challenge Quickstart (after registration)
 - [ ] Warmup on Atlantic Testnet (FaucetSponsor)

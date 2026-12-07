@@ -10,12 +10,14 @@
     "attribute": "tsx cli/src/index.ts attribute",
     "pool": "tsx cli/src/index.ts pool",
     "report": "tsx cli/src/index.ts report",
+    "voucher": "tsx cli/src/index.ts voucher",
     "compile": "hardhat compile",
     "test:contracts": "hardhat test",
     "test:cli": "tsx --test cli/test/attribution.test.ts cli/test/report.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@openzeppelin/contracts": "^5.0.2",
     "viem": "^2.40.0"
   },
   "devDependencies": {

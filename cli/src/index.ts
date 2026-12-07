@@ -3,17 +3,20 @@ import { runPreflight } from "./preflight.js";
 import { runAttribute } from "./attribute.js";
 import { runPool } from "./pool.js";
 import { runReport } from "./report.js";
+import { runVoucher } from "./voucher.js";
 
 const HELP = `gasless-doctor - preflight + fee attribution for Pharos sponsored (0x53) transactions
 
 Usage:
-  doctor preflight --from 0x.. --to 0x.. [--data 0x..] [--value 0] [--gas-limit N] [--sponsor 0x..] [--rpc URL] [--json]
+  doctor preflight --from 0x.. --to 0x.. [--data 0x..] [--value 0] [--gas-limit N] [--sponsor 0x..] [--payer-data 0x..] [--nonce N] [--rpc URL] [--json]
   doctor attribute <txHash...> [--sponsor 0x..] [--rpc URL] [--json]
   doctor pool --sponsor 0x.. [--accounts 0x..,0x..] [--rpc URL]
   doctor report <txHash...> [--sponsor 0x..] [--accounts 0x..,0x..] [--out report.md] [--rpc URL]
+  doctor voucher --sponsor 0x.. --target 0x.. --selector 0x.. --max-gas N --valid-until TS [--payer 0x..] [--nonce N] [--private-key 0x..]
 
 Env:
-  RPC_URL   default https://atlantic.dplabs-internal.com
+  RPC_URL                default https://atlantic.dplabs-internal.com
+  VOUCHER_PRIVATE_KEY    alternative to --private-key for 'voucher'
 `;
 
 async function main(): Promise<void> {
@@ -31,6 +34,9 @@ async function main(): Promise<void> {
       break;
     case "report":
       await runReport(rest);
+      break;
+    case "voucher":
+      await runVoucher(rest);
       break;
     case undefined:
     case "help":

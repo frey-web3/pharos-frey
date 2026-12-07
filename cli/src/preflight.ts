@@ -16,6 +16,8 @@ export async function runPreflight(argv: string[]): Promise<void> {
       value: { type: "string", default: "0" },
       "gas-limit": { type: "string" },
       sponsor: { type: "string" },
+      "payer-data": { type: "string", default: "0x" },
+      nonce: { type: "string", default: "0" },
       json: { type: "boolean", default: false },
     },
   });
@@ -150,8 +152,8 @@ export async function runPreflight(argv: string[]): Promise<void> {
               value,
               gasLimit,
               maxFeePerGas: gasPrice ?? 0n,
-              payerData: "0x",
-              nonce: 0n,
+              payerData: values["payer-data"] as Hex,
+              nonce: BigInt(values.nonce),
             },
           ],
         });
