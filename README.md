@@ -1,0 +1,105 @@
+# gasless-doctor
+
+Preflight guard + fee attribution toolkit for Pharos sponsored (type `0x53`) transactions.
+
+Built for the **Build Gasless on Pharos** developer challenge (Track 2: diagnostics tooling).
+The goal: make sponsorship failures visible *before* broadcast and prove quota accounting
+*after* inclusion with real receipts.
+
+## Why this matters on Pharos
+
+- Fees are charged by **gas_limit at inclusion**; EVM refunds do not reduce the charge
+  (https://docs.pharos.xyz/getting-started/gas-model).
+- An **application-level revert still consumes sponsor quota** and charges the payer.
+- A rejected transaction that is included on-chain may charge gas to the sender.
+
+So an over-sized gas limit or a revert-prone call silently burns quota. This tool checks both.
+
+## Layout
+
+```
+contracts/          QuotaGuardPolicy.sol - reference willPay policy (allowlist, gas cap,
+                    quota, rate limit, pause) + placeholder PaymentContext
+test/               Hardhat tests for the policy contract (10 tests)
+cli/src/            gasless-doctor CLI (viem, TypeScript)
+  preflight.ts      simulate + gas-limit sanity + sponsor policy quote
+  attribute.ts      receipt-based fee attribution and payer reconciliation
+  pool.ts           sponsor quota dashboard
+scripts/demo.cjs    deploys and exercises the policy on a local Hardhat node
+```
+
+## Quickstart
+
+```bash
+npm install
+npx hardhat compile
+npx hardhat test
+
+# terminal 1
+npx hardhat node
+# terminal 2
+npx hardhat run scripts/demo.cjs --network localhost
+```
+
+The demo prints deployed addresses, a tx hash and the calldata to use with the CLI.
+
+## CLI
+
+```bash
+npx tsx cli/src/index.ts --help
+```
+
+### preflight - before broadcasting
+
+```bash
+npx tsx cli/src/index.ts preflight \
+  --from 0x... --to 0x... --data 0x... --gas-limit 32000 \
+  --sponsor 0x... --rpc http://127.0.0.1:8545
+```
+
+Checks: `estimateGas`, `eth_call` simulation, gas-limit vs estimate (Pharos charges by
+gas_limit), sponsor pause state, allowlist for `(target, selector)`, remaining quota and a
+`quote()` dry run. Exit code 1 when a blocking issue is found.
+
+### attribute - after inclusion
+
+```bash
+npx tsx cli/src/index.ts attribute <txHash...> --sponsor 0x... --rpc http://127.0.0.1:8545
+```
+
+For each tx it prints gas limit/used, price, the Pharos-style charge (`gasLimit x price`),
+the Ethereum-style charge (`gasUsed x price`) for comparison, sender/sponsor balance deltas
+and a verdict (`SENDER PAID`, `SPONSOR PAID`, `REVERTED (quota consumed)`, ...).
+
+### pool - quota dashboard
+
+```bash
+npx tsx cli/src/index.ts pool --sponsor 0x... \
+  --accounts 0xA,0xB,0xC --rpc http://127.0.0.1:8545
+```
+
+## QuotaGuardPolicy
+
+`willPay(PaymentContext)` approves only when all guards pass:
+
+- `(target, selector)` allowlisted
+- `value == 0`
+- `gasLimit <= maxGasPerCall`
+- payer quota remaining
+- rate limit (calls per window)
+
+Rejections emit `CallRejected` and never consume quota. Inside the challenge this maps to
+boundary test A (identity/call isolation) and test B (fee attribution) with Account B as control.
+
+## Status
+
+- [x] CLI preflight / attribute / pool
+- [x] Reference policy contract + tests
+- [ ] Replace placeholder `PaymentContext` with the official 8-field interface from the
+      challenge Quickstart (after registration)
+- [ ] Warmup on Atlantic Testnet (FaucetSponsor)
+- [ ] Boundary evidence with A/B/C accounts + Account B control tx
+- [ ] Fee-attribution report with confirmed explorer hashes
+
+> `contracts/PaymentContext.sol` is a clearly-marked placeholder: the official struct is
+> distributed in the Quickstart after registration. Field names/order there are our guess.

@@ -1,0 +1,26 @@
+{
+  "name": "gasless-doctor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Preflight guard + fee attribution toolkit for Pharos sponsored (0x53) transactions",
+  "scripts": {
+    "doctor": "tsx cli/src/index.ts",
+    "preflight": "tsx cli/src/index.ts preflight",
+    "attribute": "tsx cli/src/index.ts attribute",
+    "pool": "tsx cli/src/index.ts pool",
+    "compile": "hardhat compile",
+    "test:contracts": "hardhat test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "viem": "^2.40.0"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "hardhat": "^2.26.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}
