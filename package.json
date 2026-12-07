@@ -11,6 +11,7 @@
     "pool": "tsx cli/src/index.ts pool",
     "compile": "hardhat compile",
     "test:contracts": "hardhat test",
+    "test:cli": "tsx --test cli/test/attribution.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -1,26 +1,12 @@
 import { parseArgs } from "node:util";
 import { type Address, type Hex, formatEther, formatGwei } from "viem";
 import { getClient } from "./client.js";
-
-type RawTx = {
-  hash: Hex;
-  from: Address;
-  to: Address | null;
-  gas: Hex;
-  gasPrice?: Hex;
-  type?: Hex;
-  blockNumber: Hex | null;
-};
-
-type RawReceipt = {
-  transactionHash: Hex;
-  blockNumber: Hex;
-  from: Address;
-  to: Address | null;
-  gasUsed: Hex;
-  effectiveGasPrice?: Hex;
-  status: Hex;
-};
+import {
+  classifyPayer,
+  computeFees,
+  type RawReceipt,
+  type RawTx,
+} from "./attribution-core.js";
 
 type Row = {
   hash: Hex;
@@ -34,13 +20,6 @@ type Row = {
   sponsorDelta?: bigint;
   verdict: string;
 };
-
-function approxEq(a: bigint, b: bigint, toleranceBps = 100n): boolean {
-  const diff = a > b ? a - b : b - a;
-  const base = a > b ? a : b;
-  if (base === 0n) return diff === 0n;
-  return diff * 10_000n <= base * toleranceBps;
-}
 
 async function balanceAt(
   client: ReturnType<typeof getClient>,
@@ -88,15 +67,11 @@ export async function runAttribute(argv: string[]): Promise<void> {
       continue;
     }
 
-    const gasLimit = BigInt(tx.gas);
-    const gasUsed = BigInt(rc.gasUsed);
-    const price = BigInt(rc.effectiveGasPrice ?? tx.gasPrice ?? 0);
-    const charged = gasLimit * price; // Pharos: charged by gas_limit at inclusion
-    const gasUsedStyle = gasUsed * price; // Ethereum-style, for comparison
+    const fees = computeFees(tx, rc);
     const block = BigInt(rc.blockNumber);
 
-    const senderAfter = await balanceAt(client, tx.from, block);
-    const senderBefore = await balanceAt(client, tx.from, block - 1n);
+    const senderAfter = await balanceAt(client, tx.from as Address, block);
+    const senderBefore = await balanceAt(client, tx.from as Address, block - 1n);
     const senderDelta = senderAfter - senderBefore;
 
     let sponsorDelta: bigint | undefined;
@@ -106,34 +81,19 @@ export async function runAttribute(argv: string[]): Promise<void> {
       sponsorDelta = sAfter - sBefore;
     }
 
-    let verdict: string;
-    if (rc.status === "0x0") {
-      verdict = "REVERTED (quota consumed)";
-    } else if (approxEq(-senderDelta, charged)) {
-      verdict = "SENDER PAID (gasLimit charge, Pharos)";
-    } else if (approxEq(-senderDelta, gasUsedStyle)) {
-      verdict = "SENDER PAID (gasUsed charge, Ethereum-style)";
-    } else if (sponsorDelta !== undefined && approxEq(-sponsorDelta, charged)) {
-      verdict = "SPONSOR PAID (gasLimit charge, Pharos)";
-    } else if (sponsorDelta !== undefined && approxEq(-sponsorDelta, gasUsedStyle)) {
-      verdict = "SPONSOR PAID (gasUsed charge, Ethereum-style)";
-    } else if (senderDelta === 0n && (sponsorDelta === undefined || sponsorDelta === 0n)) {
-      verdict = "NO BALANCE CHANGE - reconcile manually";
-    } else {
-      verdict = "AMBIGUOUS - reconcile manually";
-    }
-
     rows.push({
       hash,
       status: rc.status === "0x1" ? "success" : "reverted",
-      gasLimit,
-      gasUsed,
-      price,
-      charged,
-      gasUsedStyle,
+      ...fees,
       senderDelta,
       sponsorDelta,
-      verdict,
+      verdict: classifyPayer({
+        status: rc.status,
+        charged: fees.charged,
+        gasUsedStyle: fees.gasUsedStyle,
+        senderDelta,
+        sponsorDelta,
+      }),
     });
   }
 

@@ -24,7 +24,9 @@ test/               Hardhat tests for the policy contract (10 tests)
 cli/src/            gasless-doctor CLI (viem, TypeScript)
   preflight.ts      simulate + gas-limit sanity + sponsor policy quote
   attribute.ts      receipt-based fee attribution and payer reconciliation
+  attribution-core.ts  pure fee/verdict logic (unit tested)
   pool.ts           sponsor quota dashboard
+cli/test/           node:test unit tests for attribution-core
 scripts/demo.cjs    deploys and exercises the policy on a local Hardhat node
 ```
 
@@ -34,6 +36,7 @@ scripts/demo.cjs    deploys and exercises the policy on a local Hardhat node
 npm install
 npx hardhat compile
 npx hardhat test
+npm run test:cli
 
 # terminal 1
 npx hardhat node
