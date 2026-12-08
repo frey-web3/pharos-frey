@@ -77,6 +77,22 @@ async function main() {
   await (await policy.setMaxGasPerCall(200000n)).wait();
   await (await policy.setRateLimit(3600n, 1000n)).wait();
 
+  // Initial account and quota snapshot (required submission evidence).
+  const initialSnapshot = { capturedAt: new Date().toISOString(), accounts: {} };
+  for (const [name, signer] of [
+    ["A", A],
+    ["B", B],
+    ["C", C],
+  ]) {
+    initialSnapshot.accounts[name] = {
+      address: signer.address,
+      balance: (await provider.getBalance(signer.address)).toString(),
+      quotaLimit: (await policy.quotaLimit(signer.address)).toString(),
+      quotaUsed: (await policy.quotaUsed(signer.address)).toString(),
+    };
+  }
+  initialSnapshot.voucherSigner = voucherSigner.address;
+
   const cases = [];
   function check(id, name, pass, detail = "", hash = "") {
     cases.push({ id, name, pass: Boolean(pass), detail, hash });
@@ -249,6 +265,7 @@ async function main() {
     sponsor: policyAddr,
     target: targetAddr,
     accounts: { A: A.address, B: B.address, C: C.address },
+    initialSnapshot,
     quota,
     directCallHash: direct.hash,
     cases,
