@@ -182,6 +182,13 @@ contract QuotaGuardPolicy is EIP712 {
         if (ctx.gasLimit == 0 || ctx.gasLimit > maxGasPerCall) {
             return (false, "gas limit above cap", 0);
         }
+
+        if (requireVoucher) {
+            (bool vOk, string memory vReason, uint256 nonce) = _checkVoucher(ctx);
+            if (!vOk) return (false, vReason, 0);
+            voucherNonce = nonce;
+        }
+
         if (quotaUsed[ctx.payer] + ctx.gasLimit > quotaLimit[ctx.payer]) {
             return (false, "quota exhausted", 0);
         }
@@ -190,11 +197,6 @@ contract QuotaGuardPolicy is EIP712 {
             : callsInWindow[ctx.payer];
         if (calls >= rateLimitCalls) return (false, "rate limited", 0);
 
-        if (requireVoucher) {
-            (bool vOk, string memory vReason, uint256 nonce) = _checkVoucher(ctx);
-            if (!vOk) return (false, vReason, 0);
-            voucherNonce = nonce;
-        }
         return (true, "", voucherNonce);
     }
 

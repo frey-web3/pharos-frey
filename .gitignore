@@ -4,4 +4,5 @@ cache/
 dist/
 .env
 report.md
+boundary-evidence.json
 *.log

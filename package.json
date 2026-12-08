@@ -13,6 +13,7 @@
     "voucher": "tsx cli/src/index.ts voucher",
     "compile": "hardhat compile",
     "test:contracts": "hardhat test",
+    "verify:boundary": "hardhat run scripts/verify-boundary.cjs --network localhost",
     "test:cli": "tsx --test cli/test/attribution.test.ts cli/test/report.test.ts",
     "typecheck": "tsc --noEmit"
   },

@@ -31,6 +31,7 @@ cli/src/            gasless-doctor CLI (viem, TypeScript)
   pool.ts           sponsor quota dashboard
 cli/test/           node:test unit tests for attribution-core and report
 scripts/demo.cjs    deploys and exercises the policy on a local Hardhat node
+scripts/verify-boundary.cjs  A/B/C boundary evidence run (20 checks) + evidence JSON
 ```
 
 ## Quickstart
