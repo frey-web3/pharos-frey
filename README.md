@@ -19,8 +19,8 @@ So an over-sized gas limit or a revert-prone call silently burns quota. This too
 
 ```
 contracts/          QuotaGuardPolicy.sol - reference willPay policy (allowlist, gas cap,
-                    quota, rate limit, pause) + placeholder PaymentContext
-test/               Hardhat tests for the policy contract (10 tests)
+                    quota, rate limit, EIP-712 voucher, pause) + placeholder PaymentContext
+test/               Hardhat tests for the policy contract (18 tests)
 cli/src/            gasless-doctor CLI (viem, TypeScript)
   preflight.ts      simulate + gas-limit sanity + sponsor policy quote
   attribute.ts      receipt-based fee attribution and payer reconciliation
@@ -32,7 +32,15 @@ cli/src/            gasless-doctor CLI (viem, TypeScript)
 cli/test/           node:test unit tests for attribution-core and report
 scripts/demo.cjs    deploys and exercises the policy on a local Hardhat node
 scripts/verify-boundary.cjs  A/B/C boundary evidence run (20 checks) + evidence JSON
+docs/               architecture, CLI, contract and boundary documentation
 ```
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - how the toolkit works and why
+- [docs/CLI.md](docs/CLI.md) - command reference
+- [docs/CONTRACT.md](docs/CONTRACT.md) - QuotaGuardPolicy API, voucher format
+- [docs/BOUNDARY.md](docs/BOUNDARY.md) - challenge boundary coverage and evidence format
 
 ## Quickstart
 
@@ -46,6 +54,7 @@ npm run test:cli
 npx hardhat node
 # terminal 2
 npx hardhat run scripts/demo.cjs --network localhost
+npm run verify:boundary
 ```
 
 The demo prints deployed addresses, a tx hash and the calldata to use with the CLI.
@@ -130,10 +139,11 @@ boundary test A (identity/call isolation) and test B (fee attribution) with Acco
 - [x] CLI preflight / attribute / pool / report / voucher
 - [x] Reference policy contract + tests (18)
 - [x] EIP-712 voucher authorization in the policy
+- [x] Boundary verification script + evidence JSON (20 checks, local)
 - [ ] Replace placeholder `PaymentContext` with the official 8-field interface from the
       challenge Quickstart (after registration)
 - [ ] Warmup on Atlantic Testnet (FaucetSponsor)
-- [ ] Boundary evidence with A/B/C accounts + Account B control tx
+- [ ] Boundary evidence with assigned A/B/C accounts + Account B control tx
 - [ ] Fee-attribution report with confirmed explorer hashes
 
 > `contracts/PaymentContext.sol` is a clearly-marked placeholder: the official struct is
