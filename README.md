@@ -43,6 +43,7 @@ docs/               architecture, CLI, contract and boundary documentation
 - [docs/CONTRACT.md](docs/CONTRACT.md) - QuotaGuardPolicy API, voucher format
 - [docs/BOUNDARY.md](docs/BOUNDARY.md) - challenge boundary coverage and evidence format
 - [docs/ATLANTIC_NOTES.md](docs/ATLANTIC_NOTES.md) - live Atlantic Testnet observations
+- [docs/ATLANTIC_SESSION.md](docs/ATLANTIC_SESSION.md) - live session plan (warmup, katas, submission)
 
 ## Quickstart
 
