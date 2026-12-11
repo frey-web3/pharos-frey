@@ -29,8 +29,10 @@ cli/src/            gasless-doctor CLI (viem, TypeScript)
   report.ts         markdown evidence report (policy snapshot, attribution, checklist)
   policy-reader.ts  shared sponsor config/quota reads
   voucher.ts        EIP-712 voucher signer -> payerData payload
+  serve.ts          live UI server (http://127.0.0.1:4173)
   pool.ts           sponsor quota dashboard
 cli/test/           node:test unit tests for attribution-core and report
+ui/                 live dashboard (vanilla HTML/CSS/JS, no build step)
 scripts/demo.cjs    deploys and exercises the policy on a local Hardhat node
 scripts/verify-boundary.cjs  A/B/C boundary evidence run (21 checks) + evidence JSON
 docs/               architecture, CLI, contract and boundary documentation
@@ -61,6 +63,24 @@ npm run verify:boundary
 ```
 
 The demo prints deployed addresses, a tx hash and the calldata to use with the CLI.
+
+### Live UI (for reviewers)
+
+```bash
+npm install
+npm run serve          # http://127.0.0.1:4173
+# optional: point at another RPC
+npm run serve -- --rpc http://127.0.0.1:8545
+```
+
+The dashboard is read-only and shows:
+
+- the ChallengeSponsor vault and the A/B/C budgets (`remainingBudgetWei`),
+- an interactive preflight form (simulation, gas-limit sanity, optional policy quote),
+- fee attribution for any transaction hashes,
+- the evidence files in `submission/evidence/` with explorer links.
+
+No wallet or private key is needed to use it; it never sends transactions.
 
 ## CLI
 

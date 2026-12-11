@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gasless Doctor · Pharos Atlantic</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Instrument+Serif:ital@0;1&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="masthead rise">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1>Gasless <em>Doctor</em></h1>
+      </div>
+      <div class="masthead-meta">
+        <span class="tag live"><span class="dot"></span> Atlantic Testnet</span>
+        <span class="mono">chain 688689</span>
+        <span class="mono muted" id="block-number">block …</span>
+      </div>
+    </header>
+
+    <nav class="index rise" style="--delay: 0.05s">
+      <a href="#accounts">01 / Accounts</a>
+      <a href="#preflight">02 / Preflight</a>
+      <a href="#attribution">03 / Attribution</a>
+      <a href="#evidence">04 / Evidence</a>
+    </nav>
+
+    <main>
+      <section id="accounts" class="rise" style="--delay: 0.1s">
+        <div class="section-head">
+          <h2><span class="num">01</span> Quota</h2>
+          <p class="muted" id="sponsor-line">ChallengeSponsor · reading…</p>
+        </div>
+        <div class="stat-strip" id="vault-strip"></div>
+        <div class="accounts" id="accounts-grid"></div>
+      </section>
+
+      <section id="preflight" class="rise" style="--delay: 0.15s">
+        <div class="section-head">
+          <h2><span class="num">02</span> Preflight</h2>
+          <p class="muted">Simulate before broadcast. An included revert still burns quota.</p>
+        </div>
+        <form id="preflight-form" class="panel">
+          <div class="field-grid">
+            <label>From<input name="from" placeholder="0x…" required /></label>
+            <label>To<input name="to" placeholder="0x…" required /></label>
+            <label class="span-2">Calldata<input name="data" placeholder="0x" value="0x" /></label>
+            <label>Value (PROS)<input name="value" value="0" /></label>
+            <label>Gas limit<input name="gasLimit" placeholder="e.g. 150000" /></label>
+            <label class="span-2"
+              >Sponsor policy (optional, QuotaGuardPolicy only)<input name="sponsor" placeholder="0x…"
+            /></label>
+          </div>
+          <div class="form-foot">
+            <button type="submit">Run preflight</button>
+            <span class="muted small">RPC: Atlantic public</span>
+          </div>
+        </form>
+        <div id="preflight-result" class="result"></div>
+      </section>
+
+      <section id="attribution" class="rise" style="--delay: 0.2s">
+        <div class="section-head">
+          <h2><span class="num">03</span> Attribution</h2>
+          <p class="muted">Receipts, upfront reserve vs settled fee, who paid.</p>
+        </div>
+        <form id="attribute-form" class="panel inline">
+          <label class="grow"
+            >Tx hashes (comma or space separated)<input name="hashes" placeholder="0x…, 0x…" required
+          /></label>
+          <label>Sponsor (optional)<input name="sponsor" placeholder="0x…" /></label>
+          <button type="submit">Inspect</button>
+        </form>
+        <div id="attribute-result" class="result"></div>
+      </section>
+
+      <section id="evidence" class="rise" style="--delay: 0.25s">
+        <div class="section-head">
+          <h2><span class="num">04</span> Evidence</h2>
+          <p class="muted">Confirmed boundary transactions from <code>submission/evidence</code>.</p>
+        </div>
+        <div id="evidence-result" class="result"></div>
+      </section>
+    </main>
+
+    <footer class="rise" style="--delay: 0.3s">
+      <span>gasless-doctor · Track 2 · Frey</span>
+      <span class="muted">quota is reserved by gasLimit, fees settle by gasUsed</span>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

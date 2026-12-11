@@ -4,6 +4,7 @@ import { runAttribute } from "./attribute.js";
 import { runPool } from "./pool.js";
 import { runReport } from "./report.js";
 import { runVoucher } from "./voucher.js";
+import { runServe } from "./serve.js";
 
 const HELP = `gasless-doctor - preflight + fee attribution for Pharos sponsored (0x53) transactions
 
@@ -13,6 +14,7 @@ Usage:
   doctor pool --sponsor 0x.. [--accounts 0x..,0x..] [--rpc URL]
   doctor report <txHash...> [--sponsor 0x..] [--accounts 0x..,0x..] [--out report.md] [--rpc URL]
   doctor voucher --sponsor 0x.. --target 0x.. --selector 0x.. --max-gas N --max-fee N [--sender 0x..] [--nonce N] [--private-key 0x..]
+  doctor serve [--port 4173] [--rpc URL]
 
 Env:
   RPC_URL                default https://atlantic.dplabs-internal.com
@@ -37,6 +39,9 @@ async function main(): Promise<void> {
       break;
     case "voucher":
       await runVoucher(rest);
+      break;
+    case "serve":
+      await runServe(rest);
       break;
     case undefined:
     case "help":

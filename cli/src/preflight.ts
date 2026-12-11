@@ -3,35 +3,36 @@ import { type Address, type Hex, formatEther, formatGwei, parseEther } from "vie
 import { getClient, shortError } from "./client.js";
 import { policyAbi } from "./abi.js";
 
-type Finding = { level: "pass" | "warn" | "fail"; check: string; detail: string };
+export type Finding = { level: "pass" | "warn" | "fail"; check: string; detail: string };
 
-export async function runPreflight(argv: string[]): Promise<void> {
-  const { values } = parseArgs({
-    args: argv,
-    options: {
-      rpc: { type: "string" },
-      from: { type: "string" },
-      to: { type: "string" },
-      data: { type: "string", default: "0x" },
-      value: { type: "string", default: "0" },
-      "gas-limit": { type: "string" },
-      sponsor: { type: "string" },
-      "payer-data": { type: "string", default: "0x" },
-      nonce: { type: "string", default: "0" },
-      "priority-fee": { type: "string", default: "0" },
-      json: { type: "boolean", default: false },
-    },
-  });
+export type InspectParams = {
+  from: Address;
+  to: Address;
+  data: Hex;
+  value: bigint;
+  gasLimit?: bigint;
+  sponsor?: Address;
+  payerData?: Hex;
+  nonce?: bigint;
+  priorityFee?: bigint;
+};
 
-  if (!values.from || !values.to) {
-    throw new Error("preflight: --from and --to are required");
-  }
+export type InspectResult = {
+  from: Address;
+  to: Address;
+  estimate?: bigint;
+  gasLimit?: bigint;
+  gasPrice?: bigint;
+  worstCaseFee?: bigint;
+  findings: Finding[];
+};
 
-  const client = getClient(values.rpc);
-  const from = values.from as Address;
-  const to = values.to as Address;
-  const value = parseEther(values.value);
-  const data = values.data as Hex;
+/** Shared by `doctor preflight` and the live UI server. */
+export async function inspectTransaction(
+  client: ReturnType<typeof getClient>,
+  params: InspectParams,
+): Promise<InspectResult> {
+  const { from, to, data, value, gasLimit, sponsor, payerData, nonce, priorityFee } = params;
   const findings: Finding[] = [];
 
   let estimate: bigint | undefined;
@@ -53,7 +54,6 @@ export async function runPreflight(argv: string[]): Promise<void> {
     findings.push({ level: "fail", check: "eth_call", detail: `reverts: ${shortError(e)}` });
   }
 
-  const gasLimit = values["gas-limit"] ? BigInt(values["gas-limit"]) : undefined;
   if (gasLimit === undefined) {
     findings.push({
       level: "warn",
@@ -74,7 +74,7 @@ export async function runPreflight(argv: string[]): Promise<void> {
       findings.push({
         level: "warn",
         check: "gasLimit",
-        detail: `${gasLimit} is >20% above estimate ${estimate}: Pharos charges fees by gas_limit at inclusion and refunds do not reduce the charge`,
+        detail: `${gasLimit} is >20% above estimate ${estimate}: the sponsor reserves quota upfront by gas_limit`,
       });
     } else {
       findings.push({
@@ -92,8 +92,7 @@ export async function runPreflight(argv: string[]): Promise<void> {
     gasPrice = undefined;
   }
 
-  if (values.sponsor) {
-    const sponsor = values.sponsor as Address;
+  if (sponsor) {
     const selector = (data.length >= 10 ? data.slice(0, 10) : "0x00000000") as Hex;
 
     try {
@@ -150,12 +149,12 @@ export async function runPreflight(argv: string[]): Promise<void> {
             {
               chainId: BigInt(client.chain.id),
               sender: from,
-              nonce: BigInt(values.nonce),
+              nonce: nonce ?? 0n,
               gasLimit: BigInt(gasLimit),
               maxFeePerGas: gasPrice ?? 0n,
-              effectivePriorityFeePerGas: BigInt(values["priority-fee"] ?? "0"),
+              effectivePriorityFeePerGas: priorityFee ?? 0n,
               calls: [{ to, value, data }],
-              payerData: values["payer-data"] as Hex,
+              payerData: payerData ?? "0x",
             },
           ],
         });
@@ -190,37 +189,77 @@ export async function runPreflight(argv: string[]): Promise<void> {
     }
   }
 
-  const worstCaseFee = gasLimit !== undefined && gasPrice !== undefined ? gasLimit * gasPrice : undefined;
-  const failed = findings.some((f) => f.level === "fail");
-  const warned = findings.some((f) => f.level === "warn");
+  const worstCaseFee =
+    gasLimit !== undefined && gasPrice !== undefined ? gasLimit * gasPrice : undefined;
+
+  return { from, to, estimate, gasLimit, gasPrice, worstCaseFee, findings };
+}
+
+export async function runPreflight(argv: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      rpc: { type: "string" },
+      from: { type: "string" },
+      to: { type: "string" },
+      data: { type: "string", default: "0x" },
+      value: { type: "string", default: "0" },
+      "gas-limit": { type: "string" },
+      sponsor: { type: "string" },
+      "payer-data": { type: "string", default: "0x" },
+      nonce: { type: "string", default: "0" },
+      "priority-fee": { type: "string", default: "0" },
+      json: { type: "boolean", default: false },
+    },
+  });
+
+  if (!values.from || !values.to) {
+    throw new Error("preflight: --from and --to are required");
+  }
+
+  const client = getClient(values.rpc);
+  const result = await inspectTransaction(client, {
+    from: values.from as Address,
+    to: values.to as Address,
+    data: values.data as Hex,
+    value: parseEther(values.value),
+    gasLimit: values["gas-limit"] ? BigInt(values["gas-limit"]) : undefined,
+    sponsor: values.sponsor as Address | undefined,
+    payerData: values["payer-data"] as Hex,
+    nonce: BigInt(values.nonce),
+    priorityFee: BigInt(values["priority-fee"]),
+  });
+
+  const failed = result.findings.some((f) => f.level === "fail");
+  const warned = result.findings.some((f) => f.level === "warn");
 
   if (values.json) {
     console.log(
       JSON.stringify(
         {
-          from,
-          to,
-          estimate: estimate?.toString(),
-          gasLimit: gasLimit?.toString(),
-          gasPrice: gasPrice?.toString(),
-          worstCaseFee: worstCaseFee?.toString(),
-          findings,
+          from: result.from,
+          to: result.to,
+          estimate: result.estimate?.toString(),
+          gasLimit: result.gasLimit?.toString(),
+          gasPrice: result.gasPrice?.toString(),
+          worstCaseFee: result.worstCaseFee?.toString(),
+          findings: result.findings,
         },
         null,
         2,
       ),
     );
   } else {
-    console.log(`preflight ${from} -> ${to}`);
-    for (const f of findings) {
+    console.log(`preflight ${result.from} -> ${result.to}`);
+    for (const f of result.findings) {
       console.log(`  [${f.level.toUpperCase()}] ${f.check}: ${f.detail}`);
     }
-    if (gasPrice !== undefined) {
-      console.log(`  gas price: ${formatGwei(gasPrice)} gwei`);
+    if (result.gasPrice !== undefined) {
+      console.log(`  gas price: ${formatGwei(result.gasPrice)} gwei`);
     }
-    if (worstCaseFee !== undefined) {
+    if (result.worstCaseFee !== undefined) {
       console.log(
-        `  worst-case upfront reserve: ${formatEther(worstCaseFee)} PROS (gasLimit x gasPrice; quota is reserved upfront, fees settle by gasUsed)`,
+        `  worst-case upfront reserve: ${formatEther(result.worstCaseFee)} PROS (gasLimit x gasPrice; quota is reserved upfront, fees settle by gasUsed)`,
       );
     }
     console.log(

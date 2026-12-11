@@ -10,6 +10,7 @@
     "attribute": "tsx cli/src/index.ts attribute",
     "pool": "tsx cli/src/index.ts pool",
     "report": "tsx cli/src/index.ts report",
+    "serve": "tsx cli/src/serve.ts",
     "voucher": "tsx cli/src/index.ts voucher",
     "compile": "hardhat compile",
     "test:contracts": "hardhat test",

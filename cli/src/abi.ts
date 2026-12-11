@@ -23,3 +23,14 @@ export const registryAbi = parseAbi([
   "function withdrawalOf(address sponsor) view returns (uint256 amount, uint256 readyBlock)",
   "function getWithdrawDelayBlocks() view returns (uint256)",
 ]);
+
+/** ChallengeSponsor (A/B/C quota sponsor, Atlantic v0.19.0). */
+export const challengeSponsorAbi = parseAbi([
+  "function paused() view returns (bool)",
+  "function allowedTarget() view returns (address)",
+  "function allowedSelector() view returns (bytes4)",
+  "function maxGasLimitPerTx() view returns (uint64)",
+  "function remainingBudgetWei(address account) view returns (uint256)",
+  "function granted(address account) view returns (bool)",
+  "function vaultStatus() view returns (uint256 lockedWei, uint256 maxGasPriceWei, uint256 pendingExitWei, uint256 exitReadyBlock)",
+]);

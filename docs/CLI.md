@@ -63,7 +63,6 @@ doctor report <txHash...> [--sponsor 0xS] [--accounts 0xA,0xB,0xC] \
 Prints to stdout unless `--out` is given.
 
 ## `voucher`
-
 Signs an EIP-712 `SponsorshipVoucher` and prints the `payerData` payload
 (`abi.encode(voucher) ++ 65-byte signature`, 257 bytes).
 
@@ -74,6 +73,17 @@ doctor voucher --sponsor 0xS --target 0xT --selector 0x55241077 \
 ```
 
 Never commit the private key; pass it at runtime or via the environment.
+
+## `serve`
+
+Live read-only dashboard at `http://127.0.0.1:4173`.
+
+```bash
+doctor serve [--port 4173] [--rpc URL]
+```
+
+Serves the files in `ui/` and a small JSON API (`/api/overview`, `/api/preflight`,
+`/api/attribute`, `/api/evidence`). It never sends transactions and needs no key.
 
 ## Help
 
