@@ -6,6 +6,6 @@ dist/
 .env
 .env.*
 !.env.example
-report.md
+/report.md
 boundary-evidence.json
 *.log
