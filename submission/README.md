@@ -2,7 +2,7 @@
 
 - **Track:** 2 (Preflight Guard, Diagnostics, Pool Monitor) - includes a reference `willPay` policy contract
 - **Team:** `<fill: name / handle>`
-- **Repository / directory:** `D:\pharos-frey` `<fill: public link>`
+- **Repository / directory:** `D:\pharos-frey` - https://github.com/frey-web3/pharos-frey (private until submission)
 - **Network:** Pharos Atlantic Testnet (chain ID `688689`, token `PROS`, v0.19.0)
 
 ## What it is
