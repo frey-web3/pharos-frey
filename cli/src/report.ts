@@ -36,16 +36,16 @@ export function renderReport(input: ReportInput): string {
     lines.push("## Sponsor policy snapshot", "");
     lines.push(`- paused: \`${input.policy.paused}\``);
     lines.push(`- maxGasPerCall: \`${input.policy.maxGasPerCall}\``);
-    lines.push(
-      `- rate limit: \`${input.policy.rateLimitCalls}\` calls / \`${input.policy.rateLimitWindow}\` s`,
-    );
+    lines.push(`- maxCallsPerSender: \`${input.policy.maxCallsPerSender}\``);
     lines.push("");
 
     if (input.quotas && input.quotas.length > 0) {
-      lines.push("| Account | Quota limit | Used | Remaining |");
-      lines.push("|---|---|---|---|");
+      lines.push("| Account | Quota limit (wei) | Used (wei) | Remaining (wei) | Calls |");
+      lines.push("|---|---|---|---|---|");
       for (const q of input.quotas) {
-        lines.push(`| \`${q.account}\` | ${q.limit} | ${q.used} | ${q.remaining} |`);
+        lines.push(
+          `| \`${q.account}\` | ${q.limit} | ${q.used} | ${q.remaining} | ${q.callsUsed} |`,
+        );
       }
       lines.push("");
     }

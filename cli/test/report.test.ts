@@ -66,8 +66,7 @@ test("renders the sponsor snapshot and quota table when provided", () => {
       policy: {
         paused: false,
         maxGasPerCall: 200_000n,
-        rateLimitWindow: 60n,
-        rateLimitCalls: 10n,
+        maxCallsPerSender: 10n,
       },
       quotas: [
         {
@@ -75,14 +74,15 @@ test("renders the sponsor snapshot and quota table when provided", () => {
           limit: 500_000n,
           used: 100_000n,
           remaining: 400_000n,
+          callsUsed: 2n,
         },
       ],
     }),
   );
   assert.match(md, /## Sponsor policy snapshot/);
   assert.match(md, /maxGasPerCall: `200000`/);
-  assert.match(md, /\| Account \| Quota limit \| Used \| Remaining \|/);
-  assert.match(md, /\| `0x00000000000000000000000000000000000000BB` \| 500000 \| 100000 \| 400000 \|/);
+  assert.match(md, /\| Account \| Quota limit \(wei\) \| Used \(wei\) \| Remaining \(wei\) \| Calls \|/);
+  assert.match(md, /\| `0x00000000000000000000000000000000000000BB` \| 500000 \| 100000 \| 400000 \| 2 \|/);
 });
 
 test("includes the evidence checklist and reproduce command", () => {

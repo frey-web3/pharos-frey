@@ -3,77 +3,76 @@ pragma solidity ^0.8.24;
 
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
-import {PaymentContext} from "./PaymentContext.sol";
+import {ISponsor} from "./ISponsor.sol";
 
 /// @title QuotaGuardPolicy
 /// @notice Reference `willPay` sponsorship policy that protects a sponsor
 /// budget against unauthorized use and quota draining.
 ///
 /// Guards:
+///  - sender identity: `ctx.sender == msg.sender`
+///  - exactly one call per sponsored transaction
 ///  - allowlist of (target contract, function selector)
-///  - per-call gas cap (on Pharos the fee is charged by gas_limit at inclusion)
-///  - per-account quota
-///  - rate limit (calls per rolling window)
+///  - zero call value
+///  - per-call gas cap
+///  - per-sender quota reserved as `gasLimit * maxFeePerGas`
+///  - per-sender call count cap
 ///  - optional EIP-712 authorization voucher carried in `payerData`
 ///  - pause switch
 ///
-/// Rejected requests never consume quota: every check runs before any
-/// accounting, and the accounting is only updated on approval.
-contract QuotaGuardPolicy is EIP712 {
+/// Deterministic by design: no `block.timestamp`, `block.number`, no external
+/// calls. Rejected requests never consume quota, and the node rolls back the
+/// whole frame on a decline anyway.
+contract QuotaGuardPolicy is ISponsor, EIP712 {
     address public owner;
     bool public paused;
 
-    uint256 public maxGasPerCall = 500_000;
-    uint256 public rateLimitWindow = 60;
-    uint256 public rateLimitCalls = 10;
+    uint64 public maxGasPerCall = 500_000;
+    /// 0 = unlimited.
+    uint256 public maxCallsPerSender;
 
     /// target => selector => allowed
     mapping(address => mapping(bytes4 => bool)) public allowedCall;
 
-    /// payer => sponsored quota (charged by gas limit, mirroring Pharos fees)
+    /// per-sender quota, in wei of reserved gas cost (gasLimit * maxFeePerGas)
     mapping(address => uint256) public quotaLimit;
     mapping(address => uint256) public quotaUsed;
-    mapping(address => uint256) public windowStart;
-    mapping(address => uint256) public callsInWindow;
+    mapping(address => uint256) public callsUsed;
 
     /// Off-chain authorizer for vouchers (set by the owner).
     address public voucherSigner;
     bool public requireVoucher;
-    /// payer => voucher nonce => used
+    /// sender => voucher nonce => used
     mapping(address => mapping(uint256 => bool)) public voucherUsed;
 
     /// @notice Authorization voucher signed off-chain and appended to
     /// `payerData` as abi.encode(voucher) ++ 65-byte signature.
     struct SponsorshipVoucher {
-        address payer;
+        address sender;
         address target;
         bytes4 selector;
         uint256 maxGasLimit;
+        uint256 maxFeePerGas;
         uint256 nonce;
-        uint256 validUntil;
     }
 
     bytes32 public constant VOUCHER_TYPEHASH =
         keccak256(
-            "SponsorshipVoucher(address payer,address target,bytes4 selector,uint256 maxGasLimit,uint256 nonce,uint256 validUntil)"
+            "SponsorshipVoucher(address sender,address target,bytes4 selector,uint256 maxGasLimit,uint256 maxFeePerGas,uint256 nonce)"
         );
 
     error NotOwner();
     error ZeroAddress();
 
     event CallAllowed(
-        address indexed payer,
+        address indexed sender,
         address indexed target,
         bytes4 indexed selector,
-        uint256 gasLimit,
+        uint64 gasLimit,
+        uint256 reservedWei,
         uint256 quotaUsedAfter
     );
-    event CallRejected(
-        address indexed payer,
-        address indexed target,
-        bytes4 indexed selector,
-        string reason
-    );
+    event CallRejected(address indexed sender, string reason);
     event QuotaChanged(address indexed account, uint256 limit);
     event AllowlistChanged(address indexed target, bytes4 indexed selector, bool allowed);
     event VoucherSettingsChanged(address indexed signer, bool required);
@@ -95,19 +94,18 @@ contract QuotaGuardPolicy is EIP712 {
         emit AllowlistChanged(target, selector, allowed);
     }
 
-    function setQuota(address account, uint256 limit) external onlyOwner {
+    function setQuota(address account, uint256 limitWei) external onlyOwner {
         if (account == address(0)) revert ZeroAddress();
-        quotaLimit[account] = limit;
-        emit QuotaChanged(account, limit);
+        quotaLimit[account] = limitWei;
+        emit QuotaChanged(account, limitWei);
     }
 
-    function setMaxGasPerCall(uint256 gas) external onlyOwner {
+    function setMaxGasPerCall(uint64 gas) external onlyOwner {
         maxGasPerCall = gas;
     }
 
-    function setRateLimit(uint256 window, uint256 calls) external onlyOwner {
-        rateLimitWindow = window;
-        rateLimitCalls = calls;
+    function setMaxCallsPerSender(uint256 calls) external onlyOwner {
+        maxCallsPerSender = calls;
     }
 
     function setPaused(bool value) external onlyOwner {
@@ -123,8 +121,7 @@ contract QuotaGuardPolicy is EIP712 {
 
     function resetUsage(address account) external onlyOwner {
         quotaUsed[account] = 0;
-        windowStart[account] = 0;
-        callsInWindow[account] = 0;
+        callsUsed[account] = 0;
     }
 
     function transferOwnership(address newOwner) external onlyOwner {
@@ -134,30 +131,29 @@ contract QuotaGuardPolicy is EIP712 {
 
     // --- sponsorship policy ----------------------------------------------
 
-    /// @notice Called by the protocol to decide whether this sponsor pays.
-    /// @dev Mutates quota/nonce only when the request is approved.
-    function willPay(PaymentContext calldata ctx) external returns (bool) {
+    /// @notice Called by the node as the real sender before the target call.
+    /// @dev Writes are kept only when this returns canonical `true`.
+    function willPay(PaymentContext calldata ctx) external override returns (bool) {
         (bool ok, string memory reason, uint256 voucherNonce) = _check(ctx);
         if (!ok) {
-            emit CallRejected(ctx.payer, ctx.target, ctx.selector, reason);
+            emit CallRejected(ctx.sender, reason);
             return false;
         }
 
         if (requireVoucher) {
-            voucherUsed[ctx.payer][voucherNonce] = true;
+            voucherUsed[ctx.sender][voucherNonce] = true;
         }
-        quotaUsed[ctx.payer] += ctx.gasLimit;
-        if (block.timestamp >= windowStart[ctx.payer] + rateLimitWindow) {
-            windowStart[ctx.payer] = block.timestamp;
-            callsInWindow[ctx.payer] = 0;
-        }
-        callsInWindow[ctx.payer] += 1;
+        uint256 reserved = uint256(ctx.gasLimit) * ctx.maxFeePerGas;
+        quotaUsed[ctx.sender] += reserved;
+        callsUsed[ctx.sender] += 1;
+
         emit CallAllowed(
-            ctx.payer,
-            ctx.target,
-            ctx.selector,
+            ctx.sender,
+            ctx.calls[0].to,
+            _selector(ctx.calls[0].data),
             ctx.gasLimit,
-            quotaUsed[ctx.payer]
+            reserved,
+            quotaUsed[ctx.sender]
         );
         return true;
     }
@@ -166,54 +162,61 @@ contract QuotaGuardPolicy is EIP712 {
     function quote(
         PaymentContext calldata ctx
     ) external view returns (bool ok, string memory reason, uint256 remaining) {
-        uint256 used = quotaUsed[ctx.payer];
-        remaining = quotaLimit[ctx.payer] > used ? quotaLimit[ctx.payer] - used : 0;
+        uint256 used = quotaUsed[ctx.sender];
+        remaining = quotaLimit[ctx.sender] > used ? quotaLimit[ctx.sender] - used : 0;
         (ok, reason, ) = _check(ctx);
     }
 
     function _check(
         PaymentContext calldata ctx
     ) internal view returns (bool ok, string memory reason, uint256 voucherNonce) {
+        if (ctx.sender != msg.sender) return (false, "sender mismatch", 0);
         if (paused) return (false, "paused", 0);
-        if (!allowedCall[ctx.target][ctx.selector]) {
+        if (ctx.calls.length != 1) return (false, "exactly one call required", 0);
+
+        Call calldata call = ctx.calls[0];
+        bytes4 selector = _selector(call.data);
+
+        if (!allowedCall[call.to][selector]) {
             return (false, "target/selector not allowed", 0);
         }
-        if (ctx.value != 0) return (false, "nonzero value", 0);
+        if (call.value != 0) return (false, "nonzero value", 0);
         if (ctx.gasLimit == 0 || ctx.gasLimit > maxGasPerCall) {
             return (false, "gas limit above cap", 0);
         }
 
         if (requireVoucher) {
-            (bool vOk, string memory vReason, uint256 nonce) = _checkVoucher(ctx);
+            (bool vOk, string memory vReason, uint256 nonce) = _checkVoucher(ctx, call, selector);
             if (!vOk) return (false, vReason, 0);
             voucherNonce = nonce;
         }
 
-        if (quotaUsed[ctx.payer] + ctx.gasLimit > quotaLimit[ctx.payer]) {
+        uint256 reserved = uint256(ctx.gasLimit) * ctx.maxFeePerGas;
+        if (quotaUsed[ctx.sender] + reserved > quotaLimit[ctx.sender]) {
             return (false, "quota exhausted", 0);
         }
-        uint256 calls = block.timestamp >= windowStart[ctx.payer] + rateLimitWindow
-            ? 0
-            : callsInWindow[ctx.payer];
-        if (calls >= rateLimitCalls) return (false, "rate limited", 0);
-
+        if (maxCallsPerSender != 0 && callsUsed[ctx.sender] + 1 > maxCallsPerSender) {
+            return (false, "call count limit", 0);
+        }
         return (true, "", voucherNonce);
     }
 
     function _checkVoucher(
-        PaymentContext calldata ctx
+        PaymentContext calldata ctx,
+        Call calldata call,
+        bytes4 selector
     ) internal view returns (bool ok, string memory reason, uint256 nonce) {
         bytes memory payload = ctx.payerData;
         if (payload.length != 257) return (false, "voucher payload malformed", 0);
 
         SponsorshipVoucher memory v = abi.decode(payload, (SponsorshipVoucher));
 
-        if (v.payer != ctx.payer) return (false, "voucher payer mismatch", 0);
-        if (v.target != ctx.target) return (false, "voucher target mismatch", 0);
-        if (v.selector != ctx.selector) return (false, "voucher selector mismatch", 0);
+        if (v.sender != ctx.sender) return (false, "voucher sender mismatch", 0);
+        if (v.target != call.to) return (false, "voucher target mismatch", 0);
+        if (v.selector != selector) return (false, "voucher selector mismatch", 0);
         if (ctx.gasLimit > v.maxGasLimit) return (false, "voucher gas limit", 0);
-        if (block.timestamp > v.validUntil) return (false, "voucher expired", 0);
-        if (voucherUsed[v.payer][v.nonce]) return (false, "voucher replayed", 0);
+        if (ctx.maxFeePerGas > v.maxFeePerGas) return (false, "voucher max fee", 0);
+        if (voucherUsed[v.sender][v.nonce]) return (false, "voucher replayed", 0);
 
         bytes memory sig = new bytes(65);
         for (uint256 i = 0; i < 65; i++) {
@@ -224,12 +227,12 @@ contract QuotaGuardPolicy is EIP712 {
             keccak256(
                 abi.encode(
                     VOUCHER_TYPEHASH,
-                    v.payer,
+                    v.sender,
                     v.target,
                     v.selector,
                     v.maxGasLimit,
-                    v.nonce,
-                    v.validUntil
+                    v.maxFeePerGas,
+                    v.nonce
                 )
             )
         );
@@ -239,5 +242,10 @@ contract QuotaGuardPolicy is EIP712 {
         }
 
         return (true, "", v.nonce);
+    }
+
+    function _selector(bytes calldata data) internal pure returns (bytes4) {
+        if (data.length < 4) return bytes4(0);
+        return bytes4(data);
     }
 }

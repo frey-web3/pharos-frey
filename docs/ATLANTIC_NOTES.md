@@ -86,6 +86,35 @@ Explorer for A (B and C share the same balance and nonce but were not opened ind
 The outgoing self-transfer is consistent with a one-time activation step, but activation
 status has not been confirmed through an official method.
 
+## Step 2 update (2026-12-11)
+
+Source: the Step 2 guide gist
+(https://gist.github.com/code-tsao/92d422995552b995c03150009f3c9249) plus the starter kit
+`github.com/code-tsao/pharos-sponsored-tx-challenge-starter-kit` (`v0.20.0`).
+
+- Network version: Atlantic **v0.19.0**, chain ID `688689`, gas token **PROS**.
+- New deadline: **Saturday, Dec 19, 2026, 23:59 UTC+8 (15:59 UTC)**; winners around Dec 26.
+- New contracts:
+  - ChallengeSponsor: `0xfa219F1493D5ee63cEbC266327E40F0A299D431B` (source verified)
+  - ReferenceApp: `0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983` (source verified;
+    `run(n)` succeeds for `n > 0`, `run(0)` reverts)
+- Sponsors: FaucetSponsor for the warmup, ChallengeSponsor for the A/B/C quota
+  exercises, TargetedSponsor `0x78e4...dA66` for sponsoring your own app once allowlisted.
+- A/B/C budgets on ChallengeSponsor: **A 0.02 PROS** (experiments), **B 0.01 PROS**
+  (clean control), **C 0** (rejections). Each approved call reserves
+  `gasLimit × maxFeePerGas`; a decline is still included (`status 0x0`) and the sender
+  pays gas.
+- Official `PaymentContext` (8 fields): `chainId, sender, nonce, gasLimit, maxFeePerGas,
+  effectivePriorityFeePerGas, calls[], payerData`; `willPay` selector `0x1e0cf379`.
+  This confirms the dispatcher selector found earlier in the FaucetSponsor bytecode.
+- SponsorRegistry `0x6971...f6c5` ABI: `lock`, `lockFor`, `setMaxGasPrice`, `withdraw`,
+  `claim`, `lockedBalanceOf`, `maxGasPriceOf`, `withdrawalOf`, `getWithdrawDelayBlocks`.
+- The starter kit ships an agent skill at `skills/pharos-sponsored-tx/SKILL.md` and
+  track starters, including a preflight guard for Track 2.
+
+Note: the public Notion page still shows older figures (v18.0, `PHRS`, campaign window
+07-17 Dec). The gist is newer.
+
 ## Implication
 
 The sponsorship infrastructure is deployed and the warmup allowance is funded. The likely

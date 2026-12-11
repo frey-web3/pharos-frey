@@ -12,7 +12,7 @@ Usage:
   doctor attribute <txHash...> [--sponsor 0x..] [--rpc URL] [--json]
   doctor pool --sponsor 0x.. [--accounts 0x..,0x..] [--rpc URL]
   doctor report <txHash...> [--sponsor 0x..] [--accounts 0x..,0x..] [--out report.md] [--rpc URL]
-  doctor voucher --sponsor 0x.. --target 0x.. --selector 0x.. --max-gas N --valid-until TS [--payer 0x..] [--nonce N] [--private-key 0x..]
+  doctor voucher --sponsor 0x.. --target 0x.. --selector 0x.. --max-gas N --max-fee N [--sender 0x..] [--nonce N] [--private-key 0x..]
 
 Env:
   RPC_URL                default https://atlantic.dplabs-internal.com

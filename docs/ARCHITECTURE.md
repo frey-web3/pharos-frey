@@ -64,8 +64,11 @@ toolkit makes both visible.
    - below estimate → out-of-gas risk;
    - more than 20% above → overpayment warning, because Pharos charges the full
      `gas_limit` at inclusion.
-4. If a sponsor is given, read its policy and call `quote()` with the exact context
-   (including an optional voucher in `--payer-data`).
+4. If a sponsor is given, read its policy and call `quote()` with the exact official
+   `PaymentContext` (chainId, sender, nonce, gasLimit, maxFeePerGas,
+   effectivePriorityFeePerGas, calls[], payerData) - including an optional voucher in
+   `--payer-data`. `quote()` is called *from the sender address*, because the policy
+   enforces `ctx.sender == msg.sender`.
 5. Exit code 1 on any blocking finding.
 
 ### Attribution (after inclusion)
@@ -102,7 +105,7 @@ single markdown document.
 
 - Balance deltas are block-level: other flows in the same block can blur attribution.
   Receipts are printed alongside so results can be reconciled.
-- `contracts/PaymentContext.sol` is a placeholder: the official 8-field struct ships
-  with the challenge Quickstart and must be swapped in before deploying to Atlantic.
+- The policy meters approval, not success: an approved call whose target reverts still
+  consumes quota (documented protocol rule).
 - The optional concurrent-request bonus (section 5C) needs the challenge micro-pool and
   is not implemented locally.

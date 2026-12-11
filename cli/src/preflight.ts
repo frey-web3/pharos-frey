@@ -18,6 +18,7 @@ export async function runPreflight(argv: string[]): Promise<void> {
       sponsor: { type: "string" },
       "payer-data": { type: "string", default: "0x" },
       nonce: { type: "string", default: "0" },
+      "priority-fee": { type: "string", default: "0" },
       json: { type: "boolean", default: false },
     },
   });
@@ -93,7 +94,7 @@ export async function runPreflight(argv: string[]): Promise<void> {
 
   if (values.sponsor) {
     const sponsor = values.sponsor as Address;
-    const selector = (data === "0x" ? "0x00000000" : data.slice(0, 10)) as Hex;
+    const selector = (data.length >= 10 ? data.slice(0, 10) : "0x00000000") as Hex;
 
     try {
       const [paused, maxGas, allowed, limit, used] = await Promise.all([
@@ -144,16 +145,17 @@ export async function runPreflight(argv: string[]): Promise<void> {
           address: sponsor,
           abi: policyAbi,
           functionName: "quote",
+          account: from,
           args: [
             {
-              payer: from,
-              target: to,
-              selector,
-              value,
-              gasLimit,
-              maxFeePerGas: gasPrice ?? 0n,
-              payerData: values["payer-data"] as Hex,
+              chainId: BigInt(client.chain.id),
+              sender: from,
               nonce: BigInt(values.nonce),
+              gasLimit: BigInt(gasLimit),
+              maxFeePerGas: gasPrice ?? 0n,
+              effectivePriorityFeePerGas: BigInt(values["priority-fee"] ?? "0"),
+              calls: [{ to, value, data }],
+              payerData: values["payer-data"] as Hex,
             },
           ],
         });

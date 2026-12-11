@@ -18,9 +18,10 @@ So an over-sized gas limit or a revert-prone call silently burns quota. This too
 ## Layout
 
 ```
-contracts/          QuotaGuardPolicy.sol - reference willPay policy (allowlist, gas cap,
-                    quota, rate limit, EIP-712 voucher, pause) + placeholder PaymentContext
-test/               Hardhat tests for the policy contract (18 tests)
+contracts/          ISponsor.sol - official 8-field PaymentContext interface
+                    QuotaGuardPolicy.sol - reference willPay policy (sender check,
+                    allowlist, gas cap, quota, call cap, EIP-712 voucher, pause)
+test/               Hardhat tests for the policy contract (20 tests)
 cli/src/            gasless-doctor CLI (viem, TypeScript)
   preflight.ts      simulate + gas-limit sanity + sponsor policy quote
   attribute.ts      receipt-based fee attribution and payer reconciliation
@@ -31,7 +32,7 @@ cli/src/            gasless-doctor CLI (viem, TypeScript)
   pool.ts           sponsor quota dashboard
 cli/test/           node:test unit tests for attribution-core and report
 scripts/demo.cjs    deploys and exercises the policy on a local Hardhat node
-scripts/verify-boundary.cjs  A/B/C boundary evidence run (20 checks) + evidence JSON
+scripts/verify-boundary.cjs  A/B/C boundary evidence run (21 checks) + evidence JSON
 docs/               architecture, CLI, contract and boundary documentation
 ```
 
@@ -121,31 +122,34 @@ The private key can come from `VOUCHER_PRIVATE_KEY` instead of the flag.
 
 ## QuotaGuardPolicy
 
-`willPay(PaymentContext)` approves only when all guards pass:
+`willPay(PaymentContext)` (official 8-field context, selector `0x1e0cf379`) approves only
+when all guards pass:
 
+- `ctx.sender == msg.sender` (identity comes from `msg.sender`, never the context alone)
+- exactly one call in `ctx.calls`
 - `(target, selector)` allowlisted
-- `value == 0`
+- `call.value == 0`
 - `gasLimit <= maxGasPerCall`
-- payer quota remaining
-- rate limit (calls per window)
 - if `requireVoucher` is on: a valid EIP-712 `SponsorshipVoucher` in `payerData`
-  (matches payer/target/selector, respects `maxGasLimit` and `validUntil`, single-use nonce,
-  signed by `voucherSigner`)
+  (matches sender/target/selector, respects `maxGasLimit` and `maxFeePerGas`, single-use
+  nonce, signed by `voucherSigner`)
+- per-sender quota for `gasLimit * maxFeePerGas`
+- per-sender call count limit
 
-Rejections emit `CallRejected` and never consume quota. Inside the challenge this maps to
-boundary test A (identity/call isolation) and test B (fee attribution) with Account B as control.
+The policy is deterministic (no `block.timestamp`/`block.number`) and rejected requests
+never consume quota. Inside the challenge this maps to boundary test A (identity/call
+isolation) and test B (fee attribution) with Account B as control.
 
 ## Status
 
 - [x] CLI preflight / attribute / pool / report / voucher
-- [x] Reference policy contract + tests (18)
+- [x] Reference policy contract + tests (20)
 - [x] EIP-712 voucher authorization in the policy
-- [x] Boundary verification script + evidence JSON (20 checks, local)
-- [ ] Replace placeholder `PaymentContext` with the official 8-field interface from the
-      challenge Quickstart (after registration)
-- [ ] Warmup on Atlantic Testnet (FaucetSponsor)
+- [x] Official `PaymentContext` (Atlantic v0.19.0) integrated
+- [x] Boundary verification script + evidence JSON (21 checks, local)
+- [ ] Warmup on Atlantic Testnet (FaucetSponsor) with the starter kit
 - [ ] Boundary evidence with assigned A/B/C accounts + Account B control tx
 - [ ] Fee-attribution report with confirmed explorer hashes
 
-> `contracts/PaymentContext.sol` is a clearly-marked placeholder: the official struct is
-> distributed in the Quickstart after registration. Field names/order there are our guess.
+> The reference starter kit is cloned into `.reference/starter-kit` for local study and is
+> gitignored; it is not part of this repository's source.

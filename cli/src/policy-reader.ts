@@ -7,8 +7,7 @@ type Client = ReturnType<typeof getClient>;
 export type PolicyConfig = {
   paused: boolean;
   maxGasPerCall: bigint;
-  rateLimitWindow: bigint;
-  rateLimitCalls: bigint;
+  maxCallsPerSender: bigint;
 };
 
 export type QuotaRow = {
@@ -16,19 +15,19 @@ export type QuotaRow = {
   limit: bigint;
   used: bigint;
   remaining: bigint;
+  callsUsed: bigint;
 };
 
 export async function readPolicyConfig(
   client: Client,
   sponsor: Address,
 ): Promise<PolicyConfig> {
-  const [paused, maxGasPerCall, rateLimitWindow, rateLimitCalls] = await Promise.all([
+  const [paused, maxGasPerCall, maxCallsPerSender] = await Promise.all([
     client.readContract({ address: sponsor, abi: policyAbi, functionName: "paused" }),
     client.readContract({ address: sponsor, abi: policyAbi, functionName: "maxGasPerCall" }),
-    client.readContract({ address: sponsor, abi: policyAbi, functionName: "rateLimitWindow" }),
-    client.readContract({ address: sponsor, abi: policyAbi, functionName: "rateLimitCalls" }),
+    client.readContract({ address: sponsor, abi: policyAbi, functionName: "maxCallsPerSender" }),
   ]);
-  return { paused, maxGasPerCall, rateLimitWindow, rateLimitCalls };
+  return { paused, maxGasPerCall, maxCallsPerSender };
 }
 
 export async function readQuotas(
@@ -38,7 +37,7 @@ export async function readQuotas(
 ): Promise<QuotaRow[]> {
   const rows: QuotaRow[] = [];
   for (const account of accounts) {
-    const [limit, used] = await Promise.all([
+    const [limit, used, callsUsed] = await Promise.all([
       client.readContract({
         address: sponsor,
         abi: policyAbi,
@@ -51,12 +50,19 @@ export async function readQuotas(
         functionName: "quotaUsed",
         args: [account],
       }),
+      client.readContract({
+        address: sponsor,
+        abi: policyAbi,
+        functionName: "callsUsed",
+        args: [account],
+      }),
     ]);
     rows.push({
       account,
       limit,
       used,
       remaining: limit > used ? limit - used : 0n,
+      callsUsed,
     });
   }
   return rows;

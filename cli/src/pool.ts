@@ -33,17 +33,17 @@ export async function runPool(argv: string[]): Promise<void> {
     console.log(`sponsor ${sponsor}`);
     console.log(`  paused:            ${config.paused}`);
     console.log(`  maxGasPerCall:     ${config.maxGasPerCall}`);
-    console.log(`  rate limit:        ${config.rateLimitCalls} calls / ${config.rateLimitWindow}s`);
+    console.log(`  maxCallsPerSender: ${config.maxCallsPerSender}`);
 
     if (accounts.length === 0) {
       console.log("\n(no --accounts 0x..,0x.. provided; showing policy config only)");
       return;
     }
 
-    console.log("\naccount                                     limit       used        remaining");
+    console.log("\naccount                                     limit           used            remaining       calls");
     for (const q of quotas) {
       console.log(
-        `${q.account}  ${q.limit.toString().padEnd(10)}  ${q.used.toString().padEnd(10)}  ${q.remaining}`,
+        `${q.account}  ${q.limit.toString().padEnd(14)}  ${q.used.toString().padEnd(14)}  ${q.remaining.toString().padEnd(14)}  ${q.callsUsed}`,
       );
     }
   } catch (e) {

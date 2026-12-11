@@ -2,7 +2,7 @@
 
 The challenge requires every submission to demonstrate **at least two boundary cases**
 (section 5), plus a clean **Account B control transaction**. `scripts/verify-boundary.cjs`
-implements 20 checks covering A, B and voucher identity binding, and writes
+implements 21 checks covering A, B and voucher identity binding, and writes
 `boundary-evidence.json`.
 
 ## Run it
@@ -33,14 +33,15 @@ Without private keys the script uses the local Hardhat node accounts.
 
 | Check | Attack | Expected |
 |---|---|---|
+| `A-sender` | A submits a context naming B as sender | rejected, `sender mismatch` |
 | `A-target` | A changes the target contract | rejected, `target/selector not allowed` |
 | `A-selector` | A changes the function selector | rejected, `target/selector not allowed` |
 | `A-value` | A sends a nonzero value | rejected, `nonzero value` |
 | `A-gascap` | A requests gas above the cap | rejected, `gas limit above cap` |
 | `C-quota` | C (zero quota) requests sponsorship | rejected, `quota exhausted` |
-| `V-identity` | C submits A's signed voucher | rejected, `voucher payer mismatch` |
+| `V-identity` | C submits A's signed voucher | rejected, `voucher sender mismatch` |
 | `V-replay` | A's voucher is replayed | rejected, `voucher replayed` |
-| `V-expired` | voucher past `validUntil` | rejected, `voucher expired` |
+| `V-fee` | maxFeePerGas above the voucher allowance | rejected, `voucher max fee` |
 | `V-gas` | gas above the voucher allowance | rejected, `voucher gas limit` |
 | `V-signer` | voucher signed by the wrong key | rejected, `voucher signer` |
 | `A-untouched` | A's quota after all rejections | unchanged |
@@ -51,11 +52,11 @@ Without private keys the script uses the local Hardhat node accounts.
 | Check | Scenario | Expected |
 |---|---|---|
 | `B1-allowed` | A runs an approved sponsored call | allowed |
-| `B1-charge` | quota after B1 | +100000 (gas limit) |
+| `B1-charge` | quota after B1 | +`gasLimit × maxFeePerGas` |
 | `B2-revert` | willPay approves, target then reverts | approval recorded, target reverted |
-| `B2-charge` | quota after the app revert | +100000 (still charged) |
+| `B2-charge` | quota after the app revert | +`gasLimit × maxFeePerGas` (still charged) |
 | `B3-reject` | rejected request | quota unchanged |
-| `B4-control` | Account B control transaction | allowed, B +100000 |
+| `B4-control` | Account B control transaction | allowed, B charged once |
 | `B4-isolation` | after B's control tx | A unchanged |
 
 ### C. Concurrent requests (optional bonus)

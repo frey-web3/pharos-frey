@@ -22,7 +22,8 @@ doctor preflight --from 0xA --to 0xT --data 0x... \
 | `--gas-limit` | gas limit to validate; if omitted it suggests `estimate + 20%` |
 | `--sponsor` | sponsor policy address; enables allowlist/quota/quote checks |
 | `--payer-data` | voucher payload from `doctor voucher` (default `0x`) |
-| `--nonce` | context nonce for `quote()` (default `0`) |
+| `--nonce` | context nonce (default `0`) |
+| `--priority-fee` | `effectivePriorityFeePerGas` (default `0`) |
 | `--json` | machine-readable output |
 
 Findings are `PASS`, `WARN` or `FAIL`; exit code is 1 when anything fails.
@@ -68,7 +69,7 @@ Signs an EIP-712 `SponsorshipVoucher` and prints the `payerData` payload
 
 ```bash
 doctor voucher --sponsor 0xS --target 0xT --selector 0x55241077 \
-  --max-gas 150000 --valid-until 9999999999 [--nonce 0] [--payer 0xA] \
+  --max-gas 150000 --max-fee 2000000000 [--nonce 0] [--sender 0xA] \
   [--private-key 0x.. | VOUCHER_PRIVATE_KEY env] [--chain-id 688689]
 ```
 

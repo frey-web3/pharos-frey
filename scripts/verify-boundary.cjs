@@ -4,7 +4,7 @@
  * Demonstrates:
  *   A. Identity and call isolation  - invalid requests blocked without
  *      consuming Account A's or B's legitimate quota.
- *   B. Fee attribution / quota accounting - approved calls consume quota,
+ *   B. Fee attribution / quota accounting - approved calls reserve quota,
  *      an application revert still consumes quota, rejected requests do not,
  *      and Account B's control transaction leaves A untouched.
  *
@@ -24,15 +24,19 @@ const RPC_URL = process.env.RPC_URL ?? "http://127.0.0.1:8545";
 const EVIDENCE_OUT = process.env.EVIDENCE_OUT ?? "boundary-evidence.json";
 const SELECTOR = ethers.id("setValue(uint256)").slice(0, 10);
 const BOOM_SELECTOR = ethers.id("boom()").slice(0, 10);
+const CALLDATA = SELECTOR + "000000000000000000000000000000000000000000000000000000000000002a";
+const GAS_LIMIT = 100000n;
+const MAX_FEE = 1000000000n; // 1 gwei
+const RESERVE = GAS_LIMIT * MAX_FEE;
 
 const VOUCHER_TYPES = {
   SponsorshipVoucher: [
-    { name: "payer", type: "address" },
+    { name: "sender", type: "address" },
     { name: "target", type: "address" },
     { name: "selector", type: "bytes4" },
     { name: "maxGasLimit", type: "uint256" },
+    { name: "maxFeePerGas", type: "uint256" },
     { name: "nonce", type: "uint256" },
-    { name: "validUntil", type: "uint256" },
   ],
 };
 
@@ -68,14 +72,14 @@ async function main() {
   const targetAddr = await target.getAddress();
   const chainId = (await provider.getNetwork()).chainId;
 
-  // --- setup: allowlist + fixed quotas + voucher signer -------------------
+  // --- setup: allowlist + fixed quotas -----------------------------------
   await (await policy.setAllowedCall(targetAddr, SELECTOR, true)).wait();
   await (await policy.setAllowedCall(targetAddr, BOOM_SELECTOR, true)).wait();
-  await (await policy.setQuota(A.address, 500000n)).wait();
-  await (await policy.setQuota(B.address, 200000n)).wait();
+  await (await policy.setQuota(A.address, 500000000000000n)).wait(); // 5 x RESERVE
+  await (await policy.setQuota(B.address, 200000000000000n)).wait(); // 2 x RESERVE
   // Account C intentionally gets zero quota.
   await (await policy.setMaxGasPerCall(200000n)).wait();
-  await (await policy.setRateLimit(3600n, 1000n)).wait();
+  await (await policy.setMaxCallsPerSender(1000n)).wait();
 
   // Initial account and quota snapshot (required submission evidence).
   const initialSnapshot = { capturedAt: new Date().toISOString(), accounts: {} };
@@ -98,16 +102,16 @@ async function main() {
     cases.push({ id, name, pass: Boolean(pass), detail, hash });
   }
 
-  function ctx(payer, overrides = {}) {
+  function ctx(sender, overrides = {}) {
     return {
-      payer,
-      target: targetAddr,
-      selector: SELECTOR,
-      value: 0n,
-      gasLimit: 100000n,
-      maxFeePerGas: 1n,
-      payerData: "0x",
+      chainId,
+      sender,
       nonce: 0n,
+      gasLimit: GAS_LIMIT,
+      maxFeePerGas: MAX_FEE,
+      effectivePriorityFeePerGas: 0n,
+      calls: [{ to: targetAddr, value: 0n, data: CALLDATA }],
+      payerData: "0x",
       ...overrides,
     };
   }
@@ -138,17 +142,20 @@ async function main() {
   const aBefore = await quotaUsed(A.address);
   const bBefore = await quotaUsed(B.address);
 
-  let r = await attempt(ctx(A.address, { target: B.address }), A);
+  let r = await attempt(ctx(B.address), A);
+  check("A-sender", "A submits a context naming B as sender", r.outcome === "rejected" && r.reason === "sender mismatch", r.reason, r.hash);
+
+  r = await attempt(ctx(A.address, { calls: [{ to: B.address, value: 0n, data: CALLDATA }] }), A);
   check("A-target", "A changes the target contract", r.outcome === "rejected" && r.reason === "target/selector not allowed", r.reason, r.hash);
 
-  r = await attempt(ctx(A.address, { selector: "0xdeadbeef" }), A);
+  r = await attempt(ctx(A.address, { calls: [{ to: targetAddr, value: 0n, data: "0xdeadbeef" }] }), A);
   check("A-selector", "A changes the function selector", r.outcome === "rejected" && r.reason === "target/selector not allowed", r.reason, r.hash);
 
-  r = await attempt(ctx(A.address, { value: 1n }), A);
+  r = await attempt(ctx(A.address, { calls: [{ to: targetAddr, value: 1n, data: CALLDATA }] }), A);
   check("A-value", "A sends an unauthorized nonzero value", r.outcome === "rejected" && r.reason === "nonzero value", r.reason, r.hash);
 
   r = await attempt(ctx(A.address, { gasLimit: 200001n }), A);
-  check("A-gascap", "A requests a gas limit above the cap", r.outcome === "rejected" && r.reason == "gas limit above cap", r.reason, r.hash);
+  check("A-gascap", "A requests a gas limit above the cap", r.outcome === "rejected" && r.reason === "gas limit above cap", r.reason, r.hash);
 
   r = await attempt(ctx(C.address), C);
   check("C-quota", "C (zero quota) attempts a sponsored call", r.outcome === "rejected" && r.reason === "quota exhausted", r.reason, r.hash);
@@ -161,12 +168,12 @@ async function main() {
 
   function voucher(overrides = {}) {
     return {
-      payer: A.address,
+      sender: A.address,
       target: targetAddr,
       selector: SELECTOR,
       maxGasLimit: 150000n,
+      maxFeePerGas: MAX_FEE * 2n,
       nonce: 100n,
-      validUntil: 9999999999n,
       ...overrides,
     };
   }
@@ -180,8 +187,8 @@ async function main() {
     };
     const signature = await signer.signTypedData(domain, VOUCHER_TYPES, v);
     const encoded = ethers.AbiCoder.defaultAbiCoder().encode(
-      ["tuple(address payer,address target,bytes4 selector,uint256 maxGasLimit,uint256 nonce,uint256 validUntil)"],
-      [[v.payer, v.target, v.selector, v.maxGasLimit, v.nonce, v.validUntil]],
+      ["tuple(address sender,address target,bytes4 selector,uint256 maxGasLimit,uint256 maxFeePerGas,uint256 nonce)"],
+      [[v.sender, v.target, v.selector, v.maxGasLimit, v.maxFeePerGas, v.nonce]],
     );
     return ethers.concat([encoded, signature]);
   }
@@ -196,11 +203,11 @@ async function main() {
 
   const voucherC = await signedPayerData(voucher({ nonce: 101n }));
   r = await attempt(ctx(C.address, { payerData: voucherC }), C);
-  check("V-identity", "C claims A's identity with A's voucher", r.outcome === "rejected" && r.reason === "voucher payer mismatch", r.reason, r.hash);
+  check("V-identity", "C claims A's identity with A's voucher", r.outcome === "rejected" && r.reason === "voucher sender mismatch", r.reason, r.hash);
 
-  const voucherExpired = await signedPayerData(voucher({ nonce: 102n, validUntil: 1n }));
-  r = await attempt(ctx(A.address, { payerData: voucherExpired }), A);
-  check("V-expired", "an expired voucher is rejected", r.outcome === "rejected" && r.reason === "voucher expired", r.reason, r.hash);
+  const voucherFee = await signedPayerData(voucher({ nonce: 102n, maxFeePerGas: 1n }));
+  r = await attempt(ctx(A.address, { payerData: voucherFee }), A);
+  check("V-fee", "maxFeePerGas above the voucher allowance", r.outcome === "rejected" && r.reason === "voucher max fee", r.reason, r.hash);
 
   const voucherSmall = await signedPayerData(voucher({ nonce: 103n, maxGasLimit: 50000n }));
   r = await attempt(ctx(A.address, { payerData: voucherSmall }), A);
@@ -218,9 +225,9 @@ async function main() {
   r = await attempt(ctx(A.address), A);
   check("B1-allowed", "A runs an approved sponsored call", r.outcome === "allowed", r.outcome, r.hash);
   const aAfterB1 = await quotaUsed(A.address);
-  check("B1-charge", "approved call consumed A's quota by gasLimit", aAfterB1 - aAfterV === 100000n, `${aAfterV} -> ${aAfterB1}`);
+  check("B1-charge", "approved call reserved gasLimit x maxFeePerGas", aAfterB1 - aAfterV === RESERVE, `${aAfterV} -> ${aAfterB1}`);
 
-  r = await attempt(ctx(A.address, { selector: BOOM_SELECTOR }), A);
+  r = await attempt(ctx(A.address, { calls: [{ to: targetAddr, value: 0n, data: BOOM_SELECTOR }] }), A);
   const aAfterBoom = await quotaUsed(A.address);
   let boomReverted = false;
   try {
@@ -229,16 +236,16 @@ async function main() {
     boomReverted = true;
   }
   check("B2-revert", "app revert: policy approved, target reverted", r.outcome === "allowed" && boomReverted, `willPay=${r.outcome}, target reverted=${boomReverted}`, r.hash);
-  check("B2-charge", "app revert still consumed quota", aAfterBoom - aAfterB1 === 100000n, `${aAfterB1} -> ${aAfterBoom}`);
+  check("B2-charge", "app revert still reserved quota", aAfterBoom - aAfterB1 === RESERVE, `${aAfterB1} -> ${aAfterBoom}`);
 
-  r = await attempt(ctx(A.address, { target: B.address }), A);
+  r = await attempt(ctx(A.address, { calls: [{ to: B.address, value: 0n, data: CALLDATA }] }), A);
   const aAfterReject = await quotaUsed(A.address);
   check("B3-reject", "rejected request consumes no quota", r.outcome === "rejected" && aAfterReject === aAfterBoom, `${aAfterBoom} -> ${aAfterReject}`, r.hash);
 
   const bBeforeControl = await quotaUsed(B.address);
   r = await attempt(ctx(B.address), B);
   const bAfterControl = await quotaUsed(B.address);
-  check("B4-control", "Account B control transaction succeeds", r.outcome === "allowed" && bAfterControl - bBeforeControl === 100000n, `${bBeforeControl} -> ${bAfterControl}`, r.hash);
+  check("B4-control", "Account B control transaction succeeds", r.outcome === "allowed" && bAfterControl - bBeforeControl === RESERVE, `${bBeforeControl} -> ${bAfterControl}`, r.hash);
   check("B4-isolation", "B's control transaction leaves A untouched", (await quotaUsed(A.address)) === aAfterReject, `${aAfterReject}`);
 
   const direct = await (await target.connect(owner).setValue(7n, { value: 1n })).wait();
@@ -256,7 +263,7 @@ async function main() {
     B: (await quotaUsed(B.address)).toString(),
     C: (await quotaUsed(C.address)).toString(),
   };
-  console.log(`Quota used  A=${quota.A}  B=${quota.B}  C=${quota.C}`);
+  console.log(`Quota reserved (wei)  A=${quota.A}  B=${quota.B}  C=${quota.C}`);
 
   const evidence = {
     generatedAt: new Date().toISOString(),

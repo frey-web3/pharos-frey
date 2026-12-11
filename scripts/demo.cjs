@@ -17,28 +17,28 @@ async function main() {
   const data = selector + "000000000000000000000000000000000000000000000000000000000000002a";
 
   await policy.setAllowedCall(targetAddr, selector, true);
-  await policy.setQuota(alice.address, 500000n);
-  await policy.setQuota(bob.address, 200000n);
+  await policy.setQuota(alice.address, 500000000000000n);
+  await policy.setQuota(bob.address, 200000000000000n);
   await policy.setMaxGasPerCall(200000n);
-  await policy.setRateLimit(60n, 10n);
+  await policy.setMaxCallsPerSender(10n);
 
-  const ctx = (payer, targetAddr_, nonce, gasLimit) => ({
-    payer,
-    target: targetAddr_,
-    selector,
-    value: 0n,
-    gasLimit,
-    maxFeePerGas: 1n,
-    payerData: "0x",
+  const ctx = (sender, nonce, gasLimit) => ({
+    chainId: 688689n,
+    sender,
     nonce,
+    gasLimit,
+    maxFeePerGas: 1000000000n,
+    effectivePriorityFeePerGas: 0n,
+    calls: [{ to: targetAddr, value: 0n, data }],
+    payerData: "0x",
   });
 
   // allowed sponsored call (Account A)
-  const r1 = await (await policy.connect(alice).willPay(ctx(alice.address, targetAddr, 0n, 100000n))).wait();
-  // rejected request (bad target) - must not consume quota
-  const r2 = await (await policy.connect(alice).willPay(ctx(alice.address, bob.address, 1n, 100000n))).wait();
+  const r1 = await (await policy.connect(alice).willPay(ctx(alice.address, 0n, 100000n))).wait();
+  // rejected request (gas above cap) - must not consume quota
+  const r2 = await (await policy.connect(alice).willPay(ctx(alice.address, 1n, 999999n))).wait();
   // Account B control transaction
-  const r3 = await (await policy.connect(bob).willPay(ctx(bob.address, targetAddr, 0n, 100000n))).wait();
+  const r3 = await (await policy.connect(bob).willPay(ctx(bob.address, 0n, 100000n))).wait();
   console.log("A allowed:", r1.status === 1, "| A rejected:", r2.status === 1, "| B control:", r3.status === 1);
 
   // a plain on-chain tx for the attribution demo
