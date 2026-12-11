@@ -28,11 +28,12 @@
 ## Registration
 
 - [x] Registered: https://forms.gle/7hU3vY5B9r3NMEKi7
-- [ ] Quickstart accessed and official `PaymentContext` confirmed against our `ISponsor.sol`
+- [x] Official `PaymentContext` (v0.19.0) confirmed against our `ISponsor.sol` via the starter kit skill
 - [x] Assigned accounts A/B/C received and pre-activated
 - [x] Warmup done on Atlantic (valid `0x53` sent; rejection evidence via C/A)
 
 ## Submit
 
+- [ ] Repository made public (or reviewer access granted)
 - [ ] Submission form filled before the deadline (Dec 19, 2026, 23:59 UTC+8):
       https://forms.gle/MZh3wVj4VYKg8qb36

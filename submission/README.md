@@ -1,7 +1,7 @@
 # gasless-doctor
 
 - **Track:** 2 (Preflight Guard, Diagnostics, Pool Monitor) - includes a reference `willPay` policy contract
-- **Team:** `<fill: name / handle>`
+- **Team:** Frey (personal)
 - **Repository / directory:** `D:\pharos-frey` - https://github.com/frey-web3/pharos-frey (private until submission)
 - **Network:** Pharos Atlantic Testnet (chain ID `688689`, token `PROS`, v0.19.0)
 
@@ -67,6 +67,7 @@ npx hardhat node
 npm run verify:boundary
 
 # Atlantic evidence (starter kit, after .env is configured)
+git clone https://github.com/code-tsao/pharos-sponsored-tx-challenge-starter-kit .reference/starter-kit
 cd .reference/starter-kit && npm ci
 node scripts/lab.mjs warmup --account warmup --ci --broadcast
 node challenges/01-identity-and-call-isolation.mjs --broadcast --ci
