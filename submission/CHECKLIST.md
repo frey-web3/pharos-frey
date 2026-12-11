@@ -23,6 +23,7 @@
 - [x] `FEE_ATTRIBUTION.md` filled from `submission/FEE_ATTRIBUTION.template.md`
 - [x] `report.md` generated (`doctor report ... --out report.md`)
 - [x] Boundary evidence JSON collected (`submission/evidence/`)
+- [x] `SUBMISSION_PROOF.md` generated (`./lab proof-pack`, 7 confirmed transactions)
 
 ## Registration
 

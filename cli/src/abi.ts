@@ -14,3 +14,12 @@ export const policyAbi = parseAbi([
   "event CallAllowed(address indexed sender, address indexed target, bytes4 indexed selector, uint64 gasLimit, uint256 reservedWei, uint256 quotaUsedAfter)",
   "event CallRejected(address indexed sender, string reason)",
 ]);
+
+/** Official SponsorRegistry (Atlantic v0.19.0). */
+export const registryAbi = parseAbi([
+  "function paused() view returns (bool)",
+  "function lockedBalanceOf(address sponsor) view returns (uint256)",
+  "function maxGasPriceOf(address sponsor) view returns (uint256)",
+  "function withdrawalOf(address sponsor) view returns (uint256 amount, uint256 readyBlock)",
+  "function getWithdrawDelayBlocks() view returns (uint256)",
+]);
