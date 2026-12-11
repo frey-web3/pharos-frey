@@ -4,6 +4,8 @@ artifacts/
 cache/
 dist/
 .env
+.env.*
+!.env.example
 report.md
 boundary-evidence.json
 *.log

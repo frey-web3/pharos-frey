@@ -80,39 +80,49 @@ test("approxEq handles zero on both sides", () => {
   assert.equal(approxEq(1n, 0n), false);
 });
 
-test("classifies a reverted tx as quota consumed", () => {
-  assert.equal(classifyPayer(input({ status: "0x0", senderDelta: 0n })), "REVERTED (quota consumed)");
+test("classifies a reverted no-charge tx explicitly", () => {
+  assert.equal(
+    classifyPayer(input({ status: "0x0", senderDelta: 0n })),
+    "REVERTED - NO BALANCE CHANGE - reconcile manually",
+  );
 });
 
-test("classifies sender paying the Pharos gasLimit charge", () => {
-  assert.equal(classifyPayer(input()), "SENDER PAID (gasLimit charge, Pharos)");
+test("classifies sender paying the gasLimit charge", () => {
+  assert.equal(classifyPayer(input()), "SENDER PAID (gasLimit charge)");
 });
 
-test("classifies sender paying the Ethereum gasUsed charge", () => {
+test("classifies sender paying the settled gasUsed fee", () => {
   assert.equal(
     classifyPayer(input({ senderDelta: -20_480n * GWEI })),
-    "SENDER PAID (gasUsed charge, Ethereum-style)",
+    "SENDER PAID (gasUsed settlement)",
   );
 });
 
-test("classifies sponsor paying the Pharos gasLimit charge", () => {
+test("classifies sponsor paying the gasLimit charge", () => {
   assert.equal(
     classifyPayer(input({ senderDelta: 0n, sponsorDelta: -21_000n * GWEI })),
-    "SPONSOR PAID (gasLimit charge, Pharos)",
+    "SPONSOR PAID (gasLimit charge)",
   );
 });
 
-test("classifies sponsor paying the Ethereum gasUsed charge", () => {
+test("classifies sponsor paying the settled gasUsed fee", () => {
   assert.equal(
     classifyPayer(input({ senderDelta: 0n, sponsorDelta: -20_480n * GWEI })),
-    "SPONSOR PAID (gasUsed charge, Ethereum-style)",
+    "SPONSOR PAID (gasUsed settlement)",
   );
 });
 
 test("prefers the sender verdict when both deltas match", () => {
   assert.equal(
     classifyPayer(input({ sponsorDelta: -21_000n * GWEI })),
-    "SENDER PAID (gasLimit charge, Pharos)",
+    "SENDER PAID (gasLimit charge)",
+  );
+});
+
+test("prefixes reverted outcomes with the receipt status", () => {
+  assert.equal(
+    classifyPayer(input({ status: "0x0", senderDelta: -20_480n * GWEI })),
+    "REVERTED - SENDER PAID (gasUsed settlement)",
   );
 });
 

@@ -56,7 +56,7 @@ export function renderReport(input: ReportInput): string {
     lines.push("_No transactions resolved._", "");
   } else {
     lines.push(
-      "| Tx | Status | gasLimit | gasUsed | Price (gwei) | Charged (PHRS, gasLimit × price) | Ethereum-style (PHRS) | Sender Δ (PHRS) | Sponsor Δ (PHRS) | Verdict |",
+      "| Tx | Status | gasLimit | gasUsed | Price (gwei) | Upfront reserve (PROS, gasLimit × price) | Settled fee (PROS, gasUsed × price) | Sender Δ (PROS) | Sponsor Δ (PROS) | Verdict |",
     );
     lines.push("|---|---|---|---|---|---|---|---|---|---|");
     for (const r of input.rows) {
@@ -69,10 +69,8 @@ export function renderReport(input: ReportInput): string {
     for (const r of input.rows) {
       lines.push(`### \`${r.hash}\``, "");
       lines.push(`- Verdict: **${r.verdict}**`);
-      lines.push(`- Charged by Pharos model: ${formatEther(r.charged)} PHRS (gasLimit × price)`);
-      lines.push(
-        `- Ethereum-style for comparison: ${formatEther(r.gasUsedStyle)} PHRS (gasUsed × price)`,
-      );
+      lines.push(`- Upfront quota reserve: ${formatEther(r.charged)} PROS (gasLimit × price)`);
+      lines.push(`- Settled fee: ${formatEther(r.gasUsedStyle)} PROS (gasUsed × price)`);
       lines.push("");
     }
   }

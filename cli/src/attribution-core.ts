@@ -25,9 +25,9 @@ export type FeeBreakdown = {
   gasLimit: bigint;
   gasUsed: bigint;
   price: bigint;
-  /** Pharos model: charged by gas_limit at inclusion. */
+  /** Upfront quota reservation: charged by gas_limit. */
   charged: bigint;
-  /** Ethereum-style, for comparison: charged by gas_used. */
+  /** Actual settled fee observed on Atlantic: charged by gas_used. */
   gasUsedStyle: bigint;
 };
 
@@ -68,17 +68,17 @@ export function classifyPayer({
   senderDelta,
   sponsorDelta,
 }: PayerInput): string {
-  if (status === "0x0") return "REVERTED (quota consumed)";
-  if (approxEq(-senderDelta, charged)) return "SENDER PAID (gasLimit charge, Pharos)";
-  if (approxEq(-senderDelta, gasUsedStyle)) return "SENDER PAID (gasUsed charge, Ethereum-style)";
+  const prefix = status === "0x0" ? "REVERTED - " : "";
+  if (approxEq(-senderDelta, charged)) return `${prefix}SENDER PAID (gasLimit charge)`;
+  if (approxEq(-senderDelta, gasUsedStyle)) return `${prefix}SENDER PAID (gasUsed settlement)`;
   if (sponsorDelta !== undefined && approxEq(-sponsorDelta, charged)) {
-    return "SPONSOR PAID (gasLimit charge, Pharos)";
+    return `${prefix}SPONSOR PAID (gasLimit charge)`;
   }
   if (sponsorDelta !== undefined && approxEq(-sponsorDelta, gasUsedStyle)) {
-    return "SPONSOR PAID (gasUsed charge, Ethereum-style)";
+    return `${prefix}SPONSOR PAID (gasUsed settlement)`;
   }
   if (senderDelta === 0n && (sponsorDelta === undefined || sponsorDelta === 0n)) {
-    return "NO BALANCE CHANGE - reconcile manually";
+    return `${prefix}NO BALANCE CHANGE - reconcile manually`;
   }
-  return "AMBIGUOUS - reconcile manually";
+  return `${prefix}AMBIGUOUS - reconcile manually`;
 }

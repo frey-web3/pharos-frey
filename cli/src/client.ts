@@ -3,7 +3,7 @@ import { createPublicClient, defineChain, http } from "viem";
 export const pharosAtlantic = defineChain({
   id: 688689,
   name: "Pharos Atlantic Testnet",
-  nativeCurrency: { name: "PHRS", symbol: "PHRS", decimals: 18 },
+  nativeCurrency: { name: "PROS", symbol: "PROS", decimals: 18 },
   rpcUrls: {
     default: { http: ["https://atlantic.dplabs-internal.com"] },
   },

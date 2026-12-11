@@ -143,11 +143,11 @@ export async function runAttribute(argv: string[]): Promise<void> {
     console.log(`  status:            ${r.status}`);
     console.log(`  gasLimit/gasUsed:  ${r.gasLimit} / ${r.gasUsed}`);
     console.log(`  gas price:         ${formatGwei(r.price)} gwei`);
-    console.log(`  charged (Pharos):  ${formatEther(r.charged)} PHRS  (gasLimit x price)`);
-    console.log(`  ethereum-style:    ${formatEther(r.gasUsedStyle)} PHRS  (gasUsed x price, for comparison)`);
-    console.log(`  sender balance Δ:  ${formatEther(r.senderDelta)} PHRS`);
+    console.log(`  upfront reserve:   ${formatEther(r.charged)} PROS  (gasLimit x price, quota reservation)`);
+    console.log(`  settled fee:       ${formatEther(r.gasUsedStyle)} PROS  (gasUsed x price, actual charge)`);
+    console.log(`  sender balance Δ:  ${formatEther(r.senderDelta)} PROS`);
     if (r.sponsorDelta !== undefined) {
-      console.log(`  sponsor balance Δ: ${formatEther(r.sponsorDelta)} PHRS`);
+      console.log(`  sponsor balance Δ: ${formatEther(r.sponsorDelta)} PROS`);
     }
     console.log(`  verdict:           ${r.verdict}`);
   }

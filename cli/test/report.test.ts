@@ -16,7 +16,7 @@ function row(overrides: Partial<Row> = {}): Row {
     gasUsedStyle: 20_000_000_000_000n,
     senderDelta: -21_000_000_000_000n,
     sponsorDelta: 0n,
-    verdict: "SENDER PAID (gasLimit charge, Pharos)",
+    verdict: "SENDER PAID (gasLimit charge)",
     ...overrides,
   };
 }
@@ -43,7 +43,7 @@ test("renders the title and network header", () => {
 test("renders the attribution table for a row", () => {
   const md = renderReport(input({ rows: [row()] }));
   assert.match(md, /\| Tx \| Status \| gasLimit/);
-  assert.match(md, /SENDER PAID \(gasLimit charge, Pharos\)/);
+  assert.match(md, /SENDER PAID \(gasLimit charge\)/);
   assert.match(md, /0x12345678…abcdef/); // short hash
   assert.match(md, /### `0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef`/);
 });

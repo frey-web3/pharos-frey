@@ -220,7 +220,7 @@ export async function runPreflight(argv: string[]): Promise<void> {
     }
     if (worstCaseFee !== undefined) {
       console.log(
-        `  worst-case fee: ${formatEther(worstCaseFee)} PHRS (gasLimit x gasPrice; Pharos charges by gas_limit)`,
+        `  worst-case upfront reserve: ${formatEther(worstCaseFee)} PROS (gasLimit x gasPrice; quota is reserved upfront, fees settle by gasUsed)`,
       );
     }
     console.log(
