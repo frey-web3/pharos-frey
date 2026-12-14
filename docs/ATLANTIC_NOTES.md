@@ -111,6 +111,10 @@ Source: the Step 2 guide gist
   `claim`, `lockedBalanceOf`, `maxGasPriceOf`, `withdrawalOf`, `getWithdrawDelayBlocks`.
 - The starter kit ships an agent skill at `skills/pharos-sponsored-tx/SKILL.md` and
   track starters, including a preflight guard for Track 2.
+- Kit update `1f17005` (after our session) sizes the warmup over-quota step at the
+  effective gas price and documents BASEFEE `eth_call` previews - matching what we
+  observed (reserve at 1 gwei, not the 10 gwei max fee). `485b298` caps the sponsored
+  gas estimate in the Track 2 guard.
 
 Note: the public Notion page still shows older figures (v18.0, `PHRS`, campaign window
 07-17 Dec). The gist is newer.
