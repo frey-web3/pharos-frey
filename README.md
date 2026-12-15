@@ -168,9 +168,9 @@ isolation) and test B (fee attribution) with Account B as control.
 - [x] EIP-712 voucher authorization in the policy
 - [x] Official `PaymentContext` (Atlantic v0.19.0) integrated
 - [x] Boundary verification script + evidence JSON (21 checks, local)
-- [ ] Warmup on Atlantic Testnet (FaucetSponsor) with the starter kit
-- [ ] Boundary evidence with assigned A/B/C accounts + Account B control tx
-- [ ] Fee-attribution report with confirmed explorer hashes
+- [x] Warmup on Atlantic Testnet (FaucetSponsor) with the starter kit
+- [x] Boundary evidence with assigned A/B/C accounts + Account B control tx
+- [x] Fee-attribution report with confirmed explorer hashes
 
 > The reference starter kit is cloned into `.reference/starter-kit` for local study and is
 > gitignored; it is not part of this repository's source.
